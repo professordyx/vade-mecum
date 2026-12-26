@@ -1,0 +1,22 @@
+# Segredos e variáveis locais (NUNCA versionar!)
+.env
+.env.*
+!.env.example
+
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+
+# Sistema operacional e logs
+.DS_Store
+*.log
+*.tmp

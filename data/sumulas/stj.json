@@ -1,0 +1,41 @@
+[
+  {
+    "id_sumula": "STJ-166",
+    "tribunal": "STJ",
+    "numero": 166,
+    "vinculante": false,
+    "enunciado": "Não constitui fato gerador do ICMS o simples deslocamento de mercadoria de um para outro estabelecimento do mesmo contribuinte.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei.complementar:1996-09-13;87!art12",
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art155"
+    ],
+    "hash_conteudo": "8f8216de250decf6033219d1fc65e22fe173451667d9e65e00015d5db9fdc0ba"
+  },
+  {
+    "id_sumula": "STJ-435",
+    "tribunal": "STJ",
+    "numero": 435,
+    "vinculante": false,
+    "enunciado": "Presume-se dissolvida irregularmente a empresa que deixar de funcionar no seu domicílio fiscal, sem comunicação aos órgãos competentes, legitimando o redirecionamento da execução fiscal para o sócio-gerente.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art135",
+      "urn:lex:br:federal:lei:1980-09-22;6830!art4"
+    ],
+    "hash_conteudo": "40fd8166342de9927c79d285c3df484f53802d34919ba0c4124bf0950d84ac45"
+  },
+  {
+    "id_sumula": "STJ-555",
+    "tribunal": "STJ",
+    "numero": 555,
+    "vinculante": false,
+    "enunciado": "Quando não houver declaração do débito, o prazo decadencial quinquenal para o Fisco constituir o crédito tributário conta-se exclusivamente na forma do art. 173, I, do CTN, nos casos em que a legislação atribui ao sujeito passivo o dever de antecipar o pagamento sem prévio exame da autoridade administrativa.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art150",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art173"
+    ],
+    "hash_conteudo": "3513c2f810bb84a2284162e48b7c620fd1e733cfab39ac7fa52c4670695ce87f"
+  }
+]

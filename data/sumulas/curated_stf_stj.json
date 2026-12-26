@@ -1,0 +1,447 @@
+[
+  {
+    "id_sumula": "STF-SV-8",
+    "tribunal": "STF",
+    "numero": 8,
+    "vinculante": true,
+    "enunciado": "São inconstitucionais o parágrafo único do artigo 5º do Decreto-Lei 1.569/1977 e os artigos 45 e 46 da Lei 8.212/1991, que tratam de prescrição e decadência de crédito tributário.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art146",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art173",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174"
+    ],
+    "hash_conteudo": "3fee6a6638b3815ffa447009468220b7736ced9d4a59e2b7369276adb1f4ceee"
+  },
+  {
+    "id_sumula": "STF-SV-10",
+    "tribunal": "STF",
+    "numero": 10,
+    "vinculante": true,
+    "enunciado": "Viola a cláusula de reserva de plenário (CF, artigo 97) a decisão de órgão fracionário de tribunal que, embora não declare expressamente a inconstitucionalidade de lei ou ato normativo do Poder Público, afasta sua incidência, no todo ou em parte.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art97"
+    ],
+    "hash_conteudo": "6d3f4e6bb6ed8419bb3ef6e5950792755759e75b638588f34ce43867496ed1df"
+  },
+  {
+    "id_sumula": "STF-SV-11",
+    "tribunal": "STF",
+    "numero": 11,
+    "vinculante": true,
+    "enunciado": "Só é lícito o uso de algemas em casos de resistência e de fundado receio de fuga ou de perigo à integridade física própria ou alheia, por parte do preso ou de terceiros, justificada a excepcionalidade por escrito.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:decreto.lei:1941-10-03;3689!art284"
+    ],
+    "hash_conteudo": "bcc7d62f8216ecb73d882224e1467a925de939ba809570a07d158366646014f2"
+  },
+  {
+    "id_sumula": "STF-SV-13",
+    "tribunal": "STF",
+    "numero": 13,
+    "vinculante": true,
+    "enunciado": "A nomeação de cônjuge, companheiro ou parente em linha reta, colateral ou por afinidade, até o terceiro grau, inclusive, da autoridade nomeante ou de servidor da mesma pessoa jurídica investido em cargo de direção, chefia ou assessoramento, viola a Constituição Federal (vedação ao nepotismo).",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art37"
+    ],
+    "hash_conteudo": "870c23db33d5fadc7316c5725307d0f360fec4fb718e40fb6792fbc9a74c18f9"
+  },
+  {
+    "id_sumula": "STF-SV-14",
+    "tribunal": "STF",
+    "numero": 14,
+    "vinculante": true,
+    "enunciado": "É direito do defensor, no interesse do representado, ter acesso amplo aos elementos de prova que, já documentados em procedimento investigatório realizado por órgão com competência de polícia judiciária, digam respeito ao exercício do direito de defesa.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:decreto.lei:1941-10-03;3689!art20"
+    ],
+    "hash_conteudo": "8cdb34bc7db1170da652b8d2823b0570c77c8bb9ff7b42657250aa2d49495db8"
+  },
+  {
+    "id_sumula": "STF-SV-19",
+    "tribunal": "STF",
+    "numero": 19,
+    "vinculante": true,
+    "enunciado": "A taxa cobrada exclusivamente em razão dos serviços públicos de coleta, remoção e tratamento ou destinação de lixo ou resíduos provenientes de imóveis não viola o artigo 145, II, da Constituição Federal.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art145",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art77"
+    ],
+    "hash_conteudo": "c63b8341ab116d3dd50478d7862a5e28b6dfe206ee7d60a48aa0e95eef3013fe"
+  },
+  {
+    "id_sumula": "STF-SV-21",
+    "tribunal": "STF",
+    "numero": 21,
+    "vinculante": true,
+    "enunciado": "É inconstitucional a exigência de depósito ou arrolamento prévios de dinheiro ou bens para admissibilidade de recurso administrativo.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art151"
+    ],
+    "hash_conteudo": "c61536981d0e274b8fb39bc933e8f8b06e330e52d99f2168372f7a38edf7203c"
+  },
+  {
+    "id_sumula": "STF-SV-24",
+    "tribunal": "STF",
+    "numero": 24,
+    "vinculante": true,
+    "enunciado": "Não se tipifica crime material contra a ordem tributária, previsto no art. 1º, incisos I a IV, da Lei 8.137/1990, antes do lançamento definitivo do tributo.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art142"
+    ],
+    "hash_conteudo": "33ffe6c9414d46bbb1796448e63ce0e2cb452211053314863f805d9ca8507842"
+  },
+  {
+    "id_sumula": "STF-SV-25",
+    "tribunal": "STF",
+    "numero": 25,
+    "vinculante": true,
+    "enunciado": "É ilícita a prisão civil de depositário infiel, qualquer que seja a modalidade do depósito.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:lei:2002-01-10;10406!art652"
+    ],
+    "hash_conteudo": "18032e1f31e6b7d0849532a94a3723db182ab261f13dbaca47757332627a50a5"
+  },
+  {
+    "id_sumula": "STF-SV-28",
+    "tribunal": "STF",
+    "numero": 28,
+    "vinculante": true,
+    "enunciado": "É inconstitucional a exigência de depósito prévio como requisito de admissibilidade de ação judicial na qual se pretenda discutir a exigibilidade de crédito tributário.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art151"
+    ],
+    "hash_conteudo": "e1d3839200b468f6c9f4291a6d247ed35adf64b8f8833af769a933470b3402b3"
+  },
+  {
+    "id_sumula": "STF-SV-29",
+    "tribunal": "STF",
+    "numero": 29,
+    "vinculante": true,
+    "enunciado": "É constitucional a adoção, no cálculo do valor de taxa, de um ou mais elementos da base de cálculo própria de determinado imposto, desde que não haja integral identidade entre uma base e outra.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art145",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art77"
+    ],
+    "hash_conteudo": "53d518a0fd3095064249d4a21ab6cb3b7e01b6cfaa28fe96ca91cd3c3e01f762"
+  },
+  {
+    "id_sumula": "STF-SV-31",
+    "tribunal": "STF",
+    "numero": 31,
+    "vinculante": true,
+    "enunciado": "É inconstitucional a incidência do Imposto sobre Serviços de Qualquer Natureza - ISS sobre operações de locação de bens móveis.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art156",
+      "urn:lex:br:federal:lei.complementar:2003-07-31;116!art1"
+    ],
+    "hash_conteudo": "e59e01786eea1c7defd005677f30e77d0d33481061de00492c553d7b7f061e03"
+  },
+  {
+    "id_sumula": "STF-SV-32",
+    "tribunal": "STF",
+    "numero": 32,
+    "vinculante": true,
+    "enunciado": "O ICMS não incide sobre alienação de salvados de sinistro pelas seguradoras.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art155",
+      "urn:lex:br:federal:lei.complementar:1996-09-13;87!art2"
+    ],
+    "hash_conteudo": "ce1146527ad0f0f08066b7f2be17efc2407aa5f7fdf3c63a18dc9cd85e5c3512"
+  },
+  {
+    "id_sumula": "STF-SV-48",
+    "tribunal": "STF",
+    "numero": 48,
+    "vinculante": true,
+    "enunciado": "Na entrada de mercadoria importada do exterior, é legítima a cobrança do ICMS por ocasião do desembaraço aduaneiro.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art155",
+      "urn:lex:br:federal:lei.complementar:1996-09-13;87!art12"
+    ],
+    "hash_conteudo": "e9bc63a7edb7277881688a43a4da6b6e4391708ba52df77d6653bb042b4c2759"
+  },
+  {
+    "id_sumula": "STF-SV-50",
+    "tribunal": "STF",
+    "numero": 50,
+    "vinculante": true,
+    "enunciado": "Norma legal que altera o prazo de recolhimento de obrigação tributária não se sujeita ao princípio da anterioridade.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art150"
+    ],
+    "hash_conteudo": "024b94e4bb0d46c4f2ac7409ca18c8736465a82e0b3d45ac45dbfcb3ad5422c7"
+  },
+  {
+    "id_sumula": "STF-SV-52",
+    "tribunal": "STF",
+    "numero": 52,
+    "vinculante": true,
+    "enunciado": "Ainda quando alugado a terceiros, permanece imune ao IPTU o imóvel pertencente a qualquer das entidades referidas pelo art. 150, VI, 'c', da Constituição Federal, desde que o valor dos aluguéis seja aplicado nas atividades para as quais tais entidades foram constituídas.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art150",
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art156"
+    ],
+    "hash_conteudo": "1748a8d3f397902304af220a2ea476e1ca6ffe7f2a2f217d2142a2472d7916b2"
+  },
+  {
+    "id_sumula": "STF-SV-57",
+    "tribunal": "STF",
+    "numero": 57,
+    "vinculante": true,
+    "enunciado": "A imunidade tributária constante do art. 150, VI, d, da CF/88 aplica-se à importação e comercialização, no mercado interno, do livro eletrônico (e-book) e dos suportes exclusivamente utilizados para fixá-los, como leitores de livros eletrônicos (e-readers), ainda que possuam funcionalidades acessórias.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art150"
+    ],
+    "hash_conteudo": "822af2bb823b9707421f4b0bb62afeabd4470d25d045852be151b80c8cae1e55"
+  },
+  {
+    "id_sumula": "STF-SV-58",
+    "tribunal": "STF",
+    "numero": 58,
+    "vinculante": true,
+    "enunciado": "Inexiste direito a crédito presumido de IPI relativamente à entrada de insumos isentos, sujeitos à alíquota zero ou não tributáveis, o que não contraria o princípio da não cumulatividade.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art153"
+    ],
+    "hash_conteudo": "860b40c78d6955f2afcb1ab62b0d00a8fc5d067a1b279c68672eaacc657e8207"
+  },
+  {
+    "id_sumula": "STJ-166",
+    "tribunal": "STJ",
+    "numero": 166,
+    "vinculante": false,
+    "enunciado": "Não constitui fato gerador do ICMS o simples deslocamento de mercadoria de um para outro estabelecimento do mesmo contribuinte.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei.complementar:1996-09-13;87!art12",
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art155"
+    ],
+    "hash_conteudo": "8f8216de250decf6033219d1fc65e22fe173451667d9e65e00015d5db9fdc0ba"
+  },
+  {
+    "id_sumula": "STJ-297",
+    "tribunal": "STJ",
+    "numero": 297,
+    "vinculante": false,
+    "enunciado": "O Código de Defesa do Consumidor é aplicável às instituições financeiras.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1990-09-11;8078!art3"
+    ],
+    "hash_conteudo": "ec85608bdb93dbbea60a4e3784f0054364e6a54d7534958161a571960803b038"
+  },
+  {
+    "id_sumula": "STJ-314",
+    "tribunal": "STJ",
+    "numero": 314,
+    "vinculante": false,
+    "enunciado": "Em execução fiscal, não localizados bens penhoráveis, suspende-se o processo por um ano, findo o qual se inicia o prazo da prescrição quinquenal intercorrente.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1980-09-22;6830!art40",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174"
+    ],
+    "hash_conteudo": "478e827fe0a4f20a40d33c4a689c9d090c2ee7996fed1b35e30b384990aa798e"
+  },
+  {
+    "id_sumula": "STJ-353",
+    "tribunal": "STJ",
+    "numero": 353,
+    "vinculante": false,
+    "enunciado": "As disposições do Código Tributário Nacional não se aplicam às contribuições para o FGTS.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art3"
+    ],
+    "hash_conteudo": "127ba304e4da12d6499505966ee24bd65034b79d5b52f285f1ec1e2b3dfbdd16"
+  },
+  {
+    "id_sumula": "STJ-360",
+    "tribunal": "STJ",
+    "numero": 360,
+    "vinculante": false,
+    "enunciado": "O benefício da denúncia espontânea não se aplica aos tributos sujeitos a lançamento por homologação regularmente declarados, mas pagos a destempo.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art138",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art150"
+    ],
+    "hash_conteudo": "5be17376f7a10197ab97d8c75720f6ebf25a8755a3a474dcf948cb9737ae940e"
+  },
+  {
+    "id_sumula": "STJ-385",
+    "tribunal": "STJ",
+    "numero": 385,
+    "vinculante": false,
+    "enunciado": "Da anotação irregular em cadastro de proteção ao crédito, não cabe indenização por dano moral, quando preexistente legítima inscrição, ressalvado o direito ao cancelamento.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1990-09-11;8078!art43",
+      "urn:lex:br:federal:lei:2002-01-10;10406!art186"
+    ],
+    "hash_conteudo": "20c59dfdc92cc8657c598a5b827818a4a702f93512854fbb4d4068bcc4ab12ce"
+  },
+  {
+    "id_sumula": "STJ-392",
+    "tribunal": "STJ",
+    "numero": 392,
+    "vinculante": false,
+    "enunciado": "A Fazenda Pública pode substituir a certidão de dívida ativa (CDA) até a prolação da sentença de embargos, quando se tratar de correção de erro material ou formal, vedada a modificação do sujeito passivo da execução.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art203",
+      "urn:lex:br:federal:lei:1980-09-22;6830!art2"
+    ],
+    "hash_conteudo": "3d4d6b0996f0fbb3365b9d8636c2ae512509a091520fedd40adea6a266e745e0"
+  },
+  {
+    "id_sumula": "STJ-393",
+    "tribunal": "STJ",
+    "numero": 393,
+    "vinculante": false,
+    "enunciado": "A exceção de pré-executividade é admissível na execução fiscal relativamente às matérias conhecíveis de ofício que não demandem dilação probatória.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1980-09-22;6830!art16"
+    ],
+    "hash_conteudo": "2a7eb94ea2126182e2cb77be0bbf764284cf54d763719aa9d2db5dba012ab769"
+  },
+  {
+    "id_sumula": "STJ-409",
+    "tribunal": "STJ",
+    "numero": 409,
+    "vinculante": false,
+    "enunciado": "Em execução fiscal, a prescrição ocorrida antes da propositura da ação pode ser decretada de ofício (art. 219, § 5º, do CPC).",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174",
+      "urn:lex:br:federal:lei:1980-09-22;6830!art40"
+    ],
+    "hash_conteudo": "9d92688eac060fea6164c36f40df410fa56013c5f542332da49e9cb093352efd"
+  },
+  {
+    "id_sumula": "STJ-430",
+    "tribunal": "STJ",
+    "numero": 430,
+    "vinculante": false,
+    "enunciado": "O inadimplemento da obrigação tributária pela sociedade não gera, por si só, a responsabilidade solidária do sócio-gerente.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art135"
+    ],
+    "hash_conteudo": "d745bb1f982d36d382e26fa1738463fc8b490f29c5df7440fb776bf6d6c19547"
+  },
+  {
+    "id_sumula": "STJ-435",
+    "tribunal": "STJ",
+    "numero": 435,
+    "vinculante": false,
+    "enunciado": "Presume-se dissolvida irregularmente a empresa que deixar de funcionar no seu domicílio fiscal, sem comunicação aos órgãos competentes, legitimando o redirecionamento da execução fiscal para o sócio-gerente.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art135",
+      "urn:lex:br:federal:lei:1980-09-22;6830!art4"
+    ],
+    "hash_conteudo": "40fd8166342de9927c79d285c3df484f53802d34919ba0c4124bf0950d84ac45"
+  },
+  {
+    "id_sumula": "STJ-436",
+    "tribunal": "STJ",
+    "numero": 436,
+    "vinculante": false,
+    "enunciado": "A entrega de declaração pelo contribuinte reconhecendo débito fiscal constitui o crédito tributário, dispensada qualquer outra providência por parte do fisco.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art142",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art150"
+    ],
+    "hash_conteudo": "e9191ceec56b512381be5b99023d808b3089d3be75016fd5b76c2e2d4d4c4b56"
+  },
+  {
+    "id_sumula": "STJ-479",
+    "tribunal": "STJ",
+    "numero": 479,
+    "vinculante": false,
+    "enunciado": "As instituições financeiras respondem objetivamente pelos danos gerados por fortuito interno relativo a fraudes e delitos praticados por terceiros no âmbito de operações bancárias.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1990-09-11;8078!art14",
+      "urn:lex:br:federal:lei:2002-01-10;10406!art927"
+    ],
+    "hash_conteudo": "eb9421448857117be9ddc791258bf68472b0a2e68884a045627474244b294360"
+  },
+  {
+    "id_sumula": "STJ-555",
+    "tribunal": "STJ",
+    "numero": 555,
+    "vinculante": false,
+    "enunciado": "Quando não houver declaração do débito, o prazo decadencial quinquenal para o Fisco constituir o crédito tributário conta-se exclusivamente na forma do art. 173, I, do CTN, nos casos em que a legislação atribui ao sujeito passivo o dever de antecipar o pagamento sem prévio exame da autoridade administrativa.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art150",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art173"
+    ],
+    "hash_conteudo": "3513c2f810bb84a2284162e48b7c620fd1e733cfab39ac7fa52c4670695ce87f"
+  },
+  {
+    "id_sumula": "STJ-622",
+    "tribunal": "STJ",
+    "numero": 622,
+    "vinculante": false,
+    "enunciado": "A notificação do auto de infração faz cessar a contagem da decadência para a constituição do crédito tributário; exaurida a instância administrativa com o decurso do prazo para a impugnação ou com a notificação de seu julgamento definitivo e esgotado o prazo concedido pela Administração para o pagamento voluntário, inicia-se o prazo prescricional para a cobrança judicial.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art173",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174"
+    ],
+    "hash_conteudo": "75664a43f1559b3f48d5dd305b25f90550135fc49de89c5775ce2e5706fb6298"
+  },
+  {
+    "id_sumula": "STJ-625",
+    "tribunal": "STJ",
+    "numero": 625,
+    "vinculante": false,
+    "enunciado": "O pedido administrativo de compensação ou de restituição não interrompe o prazo prescricional para a ação de repetição de indébito tributário de que trata o art. 168 do CTN nem o da execução de título judicial contra a Fazenda Pública.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art168",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art170"
+    ],
+    "hash_conteudo": "e125cecde373812899077436fbf3ace0ce239ec44eda738e519dcde2f53d1b4e"
+  },
+  {
+    "id_sumula": "STJ-653",
+    "tribunal": "STJ",
+    "numero": 653,
+    "vinculante": false,
+    "enunciado": "O pedido de parcelamento fiscal, ainda que indeferido, interrompe o prazo prescricional, pois caracteriza confissão extrajudicial do débito.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174"
+    ],
+    "hash_conteudo": "cf5c97caa986920921183eadf2e951bf4734285532540cb89a0f29ea8da0a0fd"
+  }
+]

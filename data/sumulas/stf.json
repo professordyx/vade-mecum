@@ -1,0 +1,66 @@
+[
+  {
+    "id_sumula": "STF-SV-8",
+    "tribunal": "STF",
+    "numero": 8,
+    "vinculante": true,
+    "enunciado": "São inconstitucionais o parágrafo único do artigo 5º do Decreto-Lei 1.569/1977 e os artigos 45 e 46 da Lei 8.212/1991, que tratam de prescrição e decadência de crédito tributário.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art146",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art173",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art174"
+    ],
+    "hash_conteudo": "3fee6a6638b3815ffa447009468220b7736ced9d4a59e2b7369276adb1f4ceee"
+  },
+  {
+    "id_sumula": "STF-SV-24",
+    "tribunal": "STF",
+    "numero": 24,
+    "vinculante": true,
+    "enunciado": "Não se tipifica crime material contra a ordem tributária, previsto no art. 1º, incisos I a IV, da Lei 8.137/1990, antes do lançamento definitivo do tributo.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:lei:1966-10-25;5172!art142"
+    ],
+    "hash_conteudo": "33ffe6c9414d46bbb1796448e63ce0e2cb452211053314863f805d9ca8507842"
+  },
+  {
+    "id_sumula": "STF-SV-28",
+    "tribunal": "STF",
+    "numero": 28,
+    "vinculante": true,
+    "enunciado": "É inconstitucional a exigência de depósito prévio como requisito de admissibilidade de ação judicial na qual se pretenda discutir a exigibilidade de crédito tributário.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art5",
+      "urn:lex:br:federal:lei:1966-10-25;5172!art151"
+    ],
+    "hash_conteudo": "e1d3839200b468f6c9f4291a6d247ed35adf64b8f8833af769a933470b3402b3"
+  },
+  {
+    "id_sumula": "STF-SV-31",
+    "tribunal": "STF",
+    "numero": 31,
+    "vinculante": true,
+    "enunciado": "É inconstitucional a incidência do Imposto sobre Serviços de Qualquer Natureza - ISS sobre operações de locação de bens móveis.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art156",
+      "urn:lex:br:federal:lei.complementar:2003-07-31;116!art1"
+    ],
+    "hash_conteudo": "e59e01786eea1c7defd005677f30e77d0d33481061de00492c553d7b7f061e03"
+  },
+  {
+    "id_sumula": "STF-SV-50",
+    "tribunal": "STF",
+    "numero": 50,
+    "vinculante": true,
+    "enunciado": "Norma legal que altera o prazo de recolhimento de obrigação tributária não se sujeita ao princípio da anterioridade.",
+    "status": "ATIVA",
+    "dispositivos_relacionados": [
+      "urn:lex:br:federal:constituicao:1988-10-05;1988!art150"
+    ],
+    "hash_conteudo": "024b94e4bb0d46c4f2ac7409ca18c8736465a82e0b3d45ac45dbfcb3ad5422c7"
+  }
+]
