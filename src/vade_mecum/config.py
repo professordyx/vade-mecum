@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default=Path("./data"))
     default_edition: str = Field(default="live")
     http_timeout_seconds: float = Field(default=30.0)
+    root_path: str = Field(default="", description="Subcaminho de proxy reverso, ex.: /vade-mecum")
 
 
 def get_settings() -> Settings:

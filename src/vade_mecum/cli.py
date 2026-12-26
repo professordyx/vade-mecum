@@ -360,15 +360,28 @@ def import_sumulas(
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host de escuta do servidor web"),
     port: int = typer.Option(8000, help="Porta HTTP da interface web e Painel Admin"),
+    root_path: str = typer.Option(
+        "", help="Subcaminho opcional atrás de proxy reverso (ex.: /vade-mecum)"
+    ),
     reload: bool = typer.Option(False, help="Recarregar automaticamente em modo dev"),
 ) -> None:
     """Inicia a Interface Web Interativa, Visualizador de Grafo e Painel Administrativo."""
     import uvicorn
 
+    settings = get_settings()
+    resolved_root = root_path or settings.root_path
     console.print(
-        f"[green]Iniciando Vade Mecum Legal GraphRAG Web UI em http://{host}:{port}[/green]"
+        f"[green]Iniciando Vade Mecum Legal GraphRAG Web UI em http://{host}:{port}{resolved_root}[/green]"
     )
-    uvicorn.run("vade_mecum.web.app:app", host=host, port=port, reload=reload)
+    uvicorn.run(
+        "vade_mecum.web.app:app",
+        host=host,
+        port=port,
+        root_path=resolved_root,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+        reload=reload,
+    )
 
 
 if __name__ == "__main__":

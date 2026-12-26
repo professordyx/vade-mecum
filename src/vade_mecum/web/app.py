@@ -269,14 +269,17 @@ def create_app(
     store_override: GraphStore | None = None,
     embedder_override: BaseEmbedder | None = None,
 ) -> FastAPI:
-    """Factory da aplicação FastAPI (facilita testes isolados e deploy)."""
+    """Factory da aplicação FastAPI (facilita testes isolados e deploy em subcaminho)."""
+    config_manager = RuntimeConfigManager(env_path=env_path)
+    initial_settings, _ = config_manager.load_settings()
+
     app = FastAPI(
         title="Vade Mecum Legal GraphRAG",
         description="Interface Web, API de Busca Híbrida + Grafo de Conhecimento e Painel Administrativo.",
         version="0.2.0",
+        root_path=initial_settings.root_path,
     )
 
-    config_manager = RuntimeConfigManager(env_path=env_path)
     job_manager = IngestJobManager()
     state = AppStateContainer(
         config_manager=config_manager,

@@ -1,4 +1,9 @@
-/* Vade Mecum Legal GraphRAG — Frontend Interativo */
+/* Vade Mecum Legal GraphRAG — Frontend Interativo (compatível com raiz "/" e subcaminho "/vade-mecum/") */
+
+const APP_BASE = (() => {
+  const path = window.location.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "");
+  return path === "" || path === "/" ? "" : path;
+})();
 
 const state = {
   catalog: [],
@@ -17,7 +22,8 @@ function esc(str) {
 }
 
 async function api(url, options = {}) {
-  const res = await fetch(url, {
+  const target = url.startsWith("/") ? `${APP_BASE}${url}` : url;
+  const res = await fetch(target, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });

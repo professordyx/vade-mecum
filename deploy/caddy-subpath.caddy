@@ -1,0 +1,16 @@
+# ==============================================================================
+# Snippet cirúrgico para Caddy — adicione DENTRO do bloco já existente
+# `projetos.dioceliogoulart.com.br { ... }` sem alterar outros caminhos.
+#
+# Gere o hash da senha admin com:
+#   caddy hash-password --plaintext 'SUA_SENHA_FORTE'
+# ==============================================================================
+
+redir /vade-mecum /vade-mecum/ 301
+
+handle_path /vade-mecum/* {
+    basic_auth /api/admin/* {
+        admin $2a$14$SUBSTITUA_PELO_HASH_GERADO_PELO_CADDY
+    }
+    reverse_proxy 127.0.0.1:18080
+}

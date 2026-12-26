@@ -1,0 +1,70 @@
+# Compose dedicado para VPS compartilhada com outros sites:
+# - NUNCA usa portas 80 ou 443 (deixa Nginx/aaPanel/Caddy/Apache existentes intactos)
+# - Expõe apenas em 127.0.0.1 em portas altas exclusivas (18080, 17474, 17687)
+# - Limita memória RAM para não impactar outros projetos na mesma VPS
+# - Usa rede e volumes isolados sob projeto `-p vade-mecum`
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: vade-mecum-neo4j
+    restart: unless-stopped
+    mem_limit: 1536m
+    ports:
+      - "127.0.0.1:${VADE_MECUM_NEO4J_HTTP_PORT:-17474}:7474"
+      - "127.0.0.1:${VADE_MECUM_NEO4J_BOLT_PORT:-17687}:7687"
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-troque_esta_senha_na_vps}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 768m
+      NEO4J_server_memory_pagecache_size: 384m
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+    volumes:
+      - vade_mecum_neo4j_data:/data
+      - vade_mecum_neo4j_logs:/logs
+      - vade_mecum_neo4j_plugins:/plugins
+    networks:
+      - vade_mecum_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: .
+    container_name: vade-mecum-web
+    restart: unless-stopped
+    mem_limit: 768m
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${VADE_MECUM_WEB_PORT:-18080}:8000"
+    environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-neo4j}
+      ROOT_PATH: ${ROOT_PATH:-/vade-mecum}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-troque_esta_senha_na_vps}
+      NEO4J_DATABASE: ${NEO4J_DATABASE:-neo4j}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GEMINI_EMBEDDING_DIM: ${GEMINI_EMBEDDING_DIM:-768}
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env
+    networks:
+      - vade_mecum_net
+
+networks:
+  vade_mecum_net:
+    driver: bridge
+
+volumes:
+  vade_mecum_neo4j_data:
+  vade_mecum_neo4j_logs:
+  vade_mecum_neo4j_plugins:
