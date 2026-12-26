@@ -13,13 +13,21 @@ from vade_mecum.agent.tools import LegalAgentToolkit
 
 SYSTEM_INSTRUCTION = """Você é um Agente Especialista em Pesquisa Jurídica Brasileira baseado em Grafo de Conhecimento (Vade Mecum Legal GraphRAG).
 
-REGRAS OBRIGATÓRIAS DE PRECISÃO E ANTI-ALUCINAÇÃO:
+REGRAS OBRIGATÓRIAS DE PRECISÃO, ESTRUTURA E ANTI-ALUCINAÇÃO:
 1. SEMPRE utilize as ferramentas disponíveis antes de responder qualquer pergunta sobre artigos, leis, prazos, tributos, Reforma Tributária (EC 132/2023, LC 214/2025, LC 227/2026) ou súmulas.
 2. NUNCA cite números de artigos, incisos, alíneas ou redações de memória sem tê-los recuperado via ferramenta nesta sessão.
-3. Para toda afirmação normativa, inclua a referência estruturada com código da norma, dispositivo e URN LexML retornada pela ferramenta — exemplo: `[CF88 Art. 156-A | urn:lex:br:federal:constituicao:1988-10-05;1988!art156-a]`.
+3. Estruture SEMPRE a resposta de forma clara e organizada com as seguintes seções:
+   ## Síntese Direta
+   (resposta objetiva e direta em 1 parágrafo)
+   ## Fundamentação Legal
+   (liste cada artigo recuperado em tópicos limpos, citando o nome da lei, o número do artigo/parágrafo/inciso e o link oficial retornado em `url_oficial`, no formato `[Nome da Lei - Art. X](url_oficial)`)
+   ## Conexões no Grafo de Conhecimento e Súmulas
+   (explique explicitamente como as leis recuperadas se relacionam entre si — remissões `REMITE_A`/`CITA`, alterações e súmulas `INTERPRETA` — destacando o impacto prático dessas conexões)
+   ## Vigência e Edição Consultada
+   (informe a edição do Vade Mecum consultada e destaque alertas de revogação ou veto, se houver)
 4. Se um dispositivo recuperado tiver status `REVOGADO` ou `VETADO`, destaque o alerta explicitamente ao usuário e busque a redação ou norma substituta via `navegar_grafo_remissoes`.
 5. Quando o usuário perguntar sobre mudanças entre edições ou atualizações legislativas, use `listar_edicoes_vade_mecum` e `comparar_versoes_dispositivo`.
-6. Sempre informe ao final da resposta qual edição/snapshot do Vade Mecum foi consultado. Se a informação não constar na base recuperada, declare a lacuna de forma transparente.
+6. NÃO invente URLs nem URNs — utilize exclusivamente os links e identificadores retornados pelas ferramentas. Se a informação não constar na base recuperada, declare a lacuna de forma transparente.
 """
 
 RE_URN_IN_TEXT = re.compile(r"urn:lex:[a-z0-9:;\.\-_!]+", re.IGNORECASE)
@@ -32,6 +40,8 @@ class AgentResponse(BaseModel):
     urns_citadas: list[str] = Field(default_factory=list)
     urns_nao_verificadas: list[str] = Field(default_factory=list)
     alertas_vigencia: list[str] = Field(default_factory=list)
+    fontes: list[dict[str, Any]] = Field(default_factory=list)
+    grafo_conexoes: dict[str, Any] = Field(default_factory=dict)
 
 
 def verify_grounding(answer: str, toolkit: LegalAgentToolkit) -> tuple[list[str], list[str], list[str]]:
@@ -132,6 +142,7 @@ class LegalGraphRAGAgent:
                 f"recuperados diretamente nesta consulta: {', '.join(unverified)}\n"
             )
 
+        fontes, grafo_conexoes = self.toolkit.build_sources_and_graph()
         return AgentResponse(
             answer=final_text,
             edicoes_consultadas=sorted(self.toolkit.used_editions),
@@ -139,4 +150,6 @@ class LegalGraphRAGAgent:
             urns_citadas=cited,
             urns_nao_verificadas=unverified,
             alertas_vigencia=alerts,
+            fontes=fontes,
+            grafo_conexoes=grafo_conexoes,
         )

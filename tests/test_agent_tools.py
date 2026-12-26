@@ -43,3 +43,31 @@ def test_agent_toolkit_and_grounding_guardrails():
     assert diff_res["alterado"] is True
     assert "--- v2026.2" in diff_res["diff_unificado"]
     assert "+++ v2027.1-fev" in diff_res["diff_unificado"]
+
+
+def test_agent_toolkit_builds_official_links_and_graph_connections():
+    store, embedder, _, _ = _seed_two_editions()
+    retriever = HybridLegalRetriever(store=store, embedder=embedder)
+    toolkit = LegalAgentToolkit(store=store, retriever=retriever, default_edition="v2027.1-fev")
+
+    # Busca CGIBS (LC 227 -> remete à CF88 art. 156-A) e CTN art. 173 (Súmulas STF-SV-8 + STJ-555)
+    toolkit.buscar_legislacao_hibrida("Comitê Gestor do IBS CGIBS", edicao="v2027.1-fev")
+    toolkit.buscar_legislacao_hibrida("art. 173 do CTN prazo decadencial", edicao="v2027.1-fev")
+
+    fontes, grafo = toolkit.build_sources_and_graph()
+    codigos_fontes = {f["codigo"] for f in fontes}
+    assert "LC227" in codigos_fontes
+    assert "CTN" in codigos_fontes
+    assert "CF88" in codigos_fontes
+    assert "STF-SV-8" in codigos_fontes
+
+    lc227_fonte = next(f for f in fontes if f["codigo"] == "LC227")
+    assert lc227_fonte["url_oficial"].startswith("https://www.planalto.gov.br/")
+    assert lc227_fonte["url_lexml"].startswith("https://www.lexml.gov.br/urn/")
+
+    # Grafo de conexões contém relação LC227 -> CF88 e Súmula -> CTN
+    assert len(grafo["nodes"]) >= 3
+    assert len(grafo["edges"]) >= 2
+    rel_pairs = {(r["origem"], r["relacao"], r["destino"]) for r in grafo["conexoes_entre_leis"]}
+    assert ("LC227", "REMITE_A", "CF88") in rel_pairs
+    assert any(r[1] == "INTERPRETA" and r[2] == "CTN" for r in rel_pairs)

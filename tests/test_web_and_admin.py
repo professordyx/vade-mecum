@@ -30,8 +30,8 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     assert res_home.status_code == 200
     assert "Vade Mecum" in res_home.text
     assert "Painel Admin" in res_home.text
-    assert 'href="static/styles.css"' in res_home.text
-    assert 'src="static/app.js"' in res_home.text
+    assert 'href="static/styles.css?v=2"' in res_home.text
+    assert 'src="static/app.js?v=2"' in res_home.text
 
     # 2. Salva GEMINI_API_KEY via Painel Administrativo e valida mascaramento
     secret_key = "AIzaSyTestSecretKey1234567890wXYZ"

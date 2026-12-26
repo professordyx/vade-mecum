@@ -140,11 +140,301 @@ function appendChatMessage(role, htmlBody, meta, tags = []) {
   return div;
 }
 
-function formatMarkdownLite(text) {
-  return esc(text)
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\n/g, "<br />");
+function renderInlineMarkdown(raw) {
+  let s = esc(raw);
+
+  // Links Markdown [label](https://...)
+  s = s.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    '<a class="md-link" href="$2" target="_blank" rel="noopener noreferrer">$1 ↗</a>'
+  );
+
+  // Citações estruturadas [CF88 Art. 156-A | urn:lex:...] -> chip clicável para o Explorador de Grafo
+  s = s.replace(
+    /\[([^\]|]+)\s*\|\s*(urn:lex:[^\]]+)\]/gi,
+    (_, lbl, urn) =>
+      `<button type="button" class="cite-chip" onclick="openInGraph('${urn}')">${lbl.trim()}</button>`
+  );
+
+  // URLs avulsas fora de href="..."
+  s = s.replace(
+    /(^|[\s(>])(https?:\/\/[^\s<)]+)/g,
+    '$1<a class="md-link" href="$2" target="_blank" rel="noopener noreferrer">$2 ↗</a>'
+  );
+
+  // Código inline `...`
+  s = s.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
+  // Negrito **...** e __...__
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  // Itálico *...*
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+  return s;
+}
+
+function renderMarkdown(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  let inQuote = false;
+  let tableRows = [];
+
+  const closeLists = () => {
+    if (inUl) { out.push("</ul>"); inUl = false; }
+    if (inOl) { out.push("</ol>"); inOl = false; }
+  };
+  const closeQuote = () => {
+    if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+  };
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    const rows = tableRows.filter((r) => !/^\s*\|?[\s:\-|]+\|?\s*$/.test(r));
+    if (rows.length) {
+      out.push('<div class="md-table-wrap"><table class="md-table">');
+      rows.forEach((row, idx) => {
+        const cells = row.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+        const tag = idx === 0 ? "th" : "td";
+        out.push(`<tr>${cells.map((c) => `<${tag}>${renderInlineMarkdown(c)}</${tag}>`).join("")}</tr>`);
+      });
+      out.push("</table></div>");
+    }
+    tableRows = [];
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (/^\|.+\|$/.test(line)) {
+      closeLists();
+      closeQuote();
+      tableRows.push(line);
+      continue;
+    }
+    flushTable();
+
+    if (!line) {
+      closeLists();
+      closeQuote();
+      continue;
+    }
+
+    if (/^([-*_]){3,}$/.test(line)) {
+      closeLists();
+      closeQuote();
+      out.push('<hr class="md-hr" />');
+      continue;
+    }
+
+    const mHead = line.match(/^(#{1,4})\s+(.+)$/);
+    if (mHead) {
+      closeLists();
+      closeQuote();
+      const lvl = Math.min(mHead[1].length + 1, 5);
+      out.push(`<h${lvl} class="md-h md-h${mHead[1].length}">${renderInlineMarkdown(mHead[2])}</h${lvl}>`);
+      continue;
+    }
+
+    const mQuote = line.match(/^>\s?(.*)$/);
+    if (mQuote) {
+      closeLists();
+      if (!inQuote) { out.push('<blockquote class="md-quote">'); inQuote = true; }
+      out.push(`<p>${renderInlineMarkdown(mQuote[1])}</p>`);
+      continue;
+    }
+    closeQuote();
+
+    const mUl = line.match(/^[-*•]\s+(.+)$/);
+    if (mUl) {
+      if (inOl) { out.push("</ol>"); inOl = false; }
+      if (!inUl) { out.push('<ul class="md-list">'); inUl = true; }
+      out.push(`<li>${renderInlineMarkdown(mUl[1])}</li>`);
+      continue;
+    }
+
+    const mOl = line.match(/^\d+\.\s+(.+)$/);
+    if (mOl) {
+      if (inUl) { out.push("</ul>"); inUl = false; }
+      if (!inOl) { out.push('<ol class="md-list">'); inOl = true; }
+      out.push(`<li>${renderInlineMarkdown(mOl[1])}</li>`);
+      continue;
+    }
+
+    closeLists();
+    out.push(`<p class="md-p">${renderInlineMarkdown(line)}</p>`);
+  }
+
+  flushTable();
+  closeLists();
+  closeQuote();
+  return out.join("");
+}
+
+function renderSourcesSection(fontes) {
+  if (!fontes || !fontes.length) return "";
+  const cards = fontes
+    .map((f) => {
+      const isSumula = f.tipo === "sumula";
+      const tipoBadge = isSumula
+        ? '<span class="src-badge sumula">Súmula</span>'
+        : f.tipo === "legislacao_conectada"
+          ? '<span class="src-badge linked">Norma Conectada</span>'
+          : '<span class="src-badge law">Legislação</span>';
+
+      const links = [];
+      if (f.url_oficial) {
+        links.push(
+          `<a class="src-link" href="${esc(f.url_oficial)}" target="_blank" rel="noopener noreferrer">${
+            isSumula ? "Portal Oficial ↗" : "Texto Oficial (Planalto) ↗"
+          }</a>`
+        );
+      }
+      if (f.url_lexml) {
+        links.push(
+          `<a class="src-link secondary" href="${esc(f.url_lexml)}" target="_blank" rel="noopener noreferrer">LexML URN ↗</a>`
+        );
+      }
+
+      const dispChips = (f.dispositivos || [])
+        .slice(0, 6)
+        .map(
+          (d) =>
+            `<button type="button" class="cite-chip ${
+              d.status === "REVOGADO" ? "rev" : ""
+            }" onclick="openInGraph('${esc(d.urn_fragmento)}')" title="Abrir no Explorador de Grafo">${esc(
+              d.rotulo
+            )}</button>`
+        )
+        .join("");
+
+      return `
+        <div class="source-card">
+          <div class="source-head">
+            <div>
+              ${tipoBadge}
+              <strong>${esc(f.codigo)}</strong> — ${esc(f.nome)}
+            </div>
+            <div class="source-links">${links.join("")}</div>
+          </div>
+          ${dispChips ? `<div class="source-chips">${dispChips}</div>` : ""}
+          ${f.enunciado ? `<div class="source-snippet">${esc(f.enunciado)}</div>` : ""}
+        </div>`;
+    })
+    .join("");
+
+  return `
+    <div class="agent-section">
+      <div class="agent-section-title">📚 Fontes Oficiais e Links Diretos</div>
+      <div class="sources-grid">${cards}</div>
+    </div>`;
+}
+
+function renderInlineGraphSection(grafo) {
+  const nodes = grafo?.nodes || [];
+  const edges = grafo?.edges || [];
+  const leiLinks = grafo?.conexoes_entre_leis || [];
+  const resumo = grafo?.resumo_relacoes || [];
+  if (!nodes.length && !leiLinks.length) return "";
+
+  // Chips de relação macro Lei <-> Lei
+  const macroHtml = leiLinks.length
+    ? `<div class="law-rel-strip">${leiLinks
+        .map(
+          (r) =>
+            `<span class="law-rel-chip"><strong>${esc(r.origem)}</strong> <span class="rel-arrow">──[${esc(
+              r.relacao
+            )}]──▶</span> <strong>${esc(r.destino)}</strong></span>`
+        )
+        .join("")}</div>`
+    : "";
+
+  // Mini grafo SVG radial/circular interativo
+  const width = 680;
+  const height = 250;
+  const cx = width / 2;
+  const cy = height / 2;
+  const rx = 250;
+  const ry = 88;
+  const pos = new Map();
+
+  const centers = nodes.filter((n) => n.group === "center").slice(0, 4);
+  const others = nodes.filter((n) => !centers.includes(n)).slice(0, 10);
+  const shownNodes = [...centers, ...others];
+
+  if (centers.length === 1) {
+    pos.set(centers[0].id, { x: cx, y: cy });
+  } else {
+    centers.forEach((n, i) => {
+      const span = Math.min(260, centers.length * 95);
+      const x = cx - span / 2 + (span * i) / Math.max(centers.length - 1, 1);
+      pos.set(n.id, { x, y: cy });
+    });
+  }
+
+  others.forEach((n, i) => {
+    const angle = (2 * Math.PI * i) / Math.max(others.length, 1) - Math.PI / 2;
+    pos.set(n.id, {
+      x: cx + rx * Math.cos(angle),
+      y: cy + ry * Math.sin(angle),
+    });
+  });
+
+  const edgeSvg = edges
+    .filter((e) => pos.has(e.source) && pos.has(e.target))
+    .map((e) => {
+      const a = pos.get(e.source);
+      const b = pos.get(e.target);
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      return `
+        <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#334666" stroke-width="1.6" />
+        <rect x="${mx - 30}" y="${my - 8}" width="60" height="14" rx="4" fill="#0b101b" />
+        <text x="${mx}" y="${my + 2}" fill="#93a4c0" font-size="8.5" text-anchor="middle">${esc(e.label)}</text>
+      `;
+    })
+    .join("");
+
+  const nodeSvg = shownNodes
+    .map((n) => {
+      const p = pos.get(n.id);
+      const color = NODE_COLORS[n.group] || "#38bdf8";
+      const r = n.group === "center" ? 19 : 14;
+      const canOpen = n.id.includes("!");
+      const clickAttr = canOpen ? `onclick="openInGraph('${esc(n.id)}')"` : "";
+      return `
+        <g style="cursor:${canOpen ? "pointer" : "default"}" ${clickAttr}>
+          <title>${esc(n.label)} — ${esc(n.snippet || n.id)}</title>
+          <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2" />
+          <text x="${p.x}" y="${p.y + r + 12}" fill="#e6edf7" font-size="10" font-weight="600" text-anchor="middle">${esc(
+        n.label.slice(0, 22)
+      )}</text>
+        </g>`;
+    })
+    .join("");
+
+  const listHtml = resumo.length
+    ? `<ul class="rel-list">${resumo
+        .slice(0, 8)
+        .map(
+          (r) =>
+            `<li><strong>${esc(r.origem)}</strong> <code>${esc(r.relacao)}</code> <strong>${esc(
+              r.destino
+            )}</strong></li>`
+        )
+        .join("")}</ul>`
+    : '<p class="muted">Nenhuma remissão cruzada direta entre os artigos recuperados nesta consulta (clique em qualquer dispositivo acima para expandir no Explorador de Grafo).</p>';
+
+  return `
+    <div class="agent-section">
+      <div class="agent-section-title">🕸️ Perspectiva do Grafo de Conhecimento (Relações entre Leis e Súmulas)</div>
+      ${macroHtml}
+      ${
+        shownNodes.length > 1
+          ? `<svg class="inline-graph-svg" viewBox="0 0 ${width} ${height}">${edgeSvg}${nodeSvg}</svg>`
+          : ""
+      }
+      ${listHtml}
+    </div>`;
 }
 
 $$(".chip").forEach((chip) => {
@@ -176,12 +466,16 @@ $("#chat-form").addEventListener("submit", async (e) => {
       tags.push({ text: `Edição: ${resp.edicoes_consultadas.join(", ")}` });
     }
     tags.push({ text: `${resp.tool_calls_used?.length || 0} ferramentas` });
-    tags.push({ text: `${resp.urns_citadas?.length || 0} URNs citadas` });
+    tags.push({ text: `${resp.fontes?.length || 0} fonte(s) oficiais` });
     if (resp.alertas_vigencia?.length) {
       tags.push({ text: `${resp.alertas_vigencia.length} alerta(s) de vigência`, warn: true });
     }
     loadingMsg.remove();
-    appendChatMessage("assistant", formatMarkdownLite(resp.answer), "Agente Legal GraphRAG", tags);
+    const formattedHtml =
+      `<div class="md-content">${renderMarkdown(resp.answer)}</div>` +
+      renderSourcesSection(resp.fontes) +
+      renderInlineGraphSection(resp.grafo_conexoes);
+    appendChatMessage("assistant", formattedHtml, "Agente Legal GraphRAG", tags);
   } catch (err) {
     loadingMsg.remove();
     appendChatMessage("assistant", `<span style="color:var(--red)">${esc(err.message)}</span>`, "Erro");
