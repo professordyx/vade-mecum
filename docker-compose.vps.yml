@@ -9,16 +9,16 @@ services:
     image: neo4j:5.26-community
     container_name: vade-mecum-neo4j
     restart: unless-stopped
-    mem_limit: 1536m
+    mem_limit: 1280m
     ports:
       - "127.0.0.1:${VADE_MECUM_NEO4J_HTTP_PORT:-17474}:7474"
       - "127.0.0.1:${VADE_MECUM_NEO4J_BOLT_PORT:-17687}:7687"
     environment:
       NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-troque_esta_senha_na_vps}
       NEO4J_PLUGINS: '["apoc"]'
-      NEO4J_server_memory_heap_initial__size: 512m
-      NEO4J_server_memory_heap_max__size: 768m
-      NEO4J_server_memory_pagecache_size: 384m
+      NEO4J_server_memory_heap_initial__size: 384m
+      NEO4J_server_memory_heap_max__size: 640m
+      NEO4J_server_memory_pagecache_size: 256m
       NEO4J_dbms_security_procedures_unrestricted: apoc.*
     volumes:
       - vade_mecum_neo4j_data:/data
@@ -36,7 +36,7 @@ services:
     build: .
     container_name: vade-mecum-web
     restart: unless-stopped
-    mem_limit: 768m
+    mem_limit: 512m
     depends_on:
       neo4j:
         condition: service_healthy
