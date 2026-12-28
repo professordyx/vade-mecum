@@ -1,19 +1,96 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vade Mecum Legal GraphRAG — Neo4j + Gemini</title>
-  <link rel="stylesheet" href="static/styles.css?v=2" />
+  <title>Vade Mecum Pro — Legal GraphRAG</title>
+  <link rel="stylesheet" href="static/theme.css?v=3" />
+  <link rel="stylesheet" href="static/styles.css?v=3" />
 </head>
 <body>
+  <!-- === MODAL DE AUTENTICAÇÃO (LOGIN / CADASTRO / GOOGLE) === -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="brand">
+          <div class="brand-mark">§</div>
+          <div>
+            <h2 style="margin:0;font-size:18px;">Vade Mecum Pro</h2>
+            <span class="hint">vade-mecum.pro · Pesquisa Jurídica por Grafo</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-auth">✕</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-mode="login">Entrar</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Criar conta grátis</button>
+      </div>
+
+      <form id="auth-form" class="form-stack">
+        <div class="form-row hidden" id="auth-name-row">
+          <label class="field-label">Nome completo</label>
+          <input type="text" id="auth-nome" class="input" placeholder="Ex.: Dra. Maria Silva" />
+        </div>
+        <div class="form-row">
+          <label class="field-label">E-mail</label>
+          <input type="email" id="auth-email" class="input" placeholder="voce@escritorio.com.br" required />
+        </div>
+        <div class="form-row">
+          <label class="field-label">Senha</label>
+          <input type="password" id="auth-password" class="input" placeholder="Mínimo 6 caracteres" required />
+        </div>
+        <button type="submit" class="btn btn-primary" id="auth-submit-btn">Entrar na conta</button>
+        <div id="auth-feedback" class="feedback hidden"></div>
+      </form>
+
+      <div id="google-auth-wrap" class="google-wrap hidden">
+        <div class="auth-divider"><span>ou continue com</span></div>
+        <div id="google-btn-slot"></div>
+      </div>
+
+      <p class="hint" style="text-align:center;margin:0;">
+        Plano Gratuito inclui <strong>2 consultas/dia</strong> no Agente GraphRAG. Upgrade para PRO (R$ 20/mês) ou Premium (R$ 50/mês) a qualquer momento.
+      </p>
+    </div>
+  </div>
+
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">§</div>
-        <div>
-          <h1>Vade Mecum</h1>
-          <span>Legal GraphRAG</span>
+      <div class="sidebar-top">
+        <a href="./" class="brand" style="text-decoration:none;">
+          <div class="brand-mark">§</div>
+          <div>
+            <h1>Vade Mecum Pro</h1>
+            <span>Legal GraphRAG</span>
+          </div>
+        </a>
+        <button type="button" class="theme-toggle" id="app-theme-toggle" title="Alternar tema claro/escuro">🌙</button>
+      </div>
+
+      <!-- Cartão de Usuário & Cota -->
+      <div class="user-card" id="user-card">
+        <div id="user-logged-out">
+          <p class="muted" style="font-size:12px;margin-bottom:8px;">Entre para consultar o Agente (2 grátis/dia).</p>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-login">Entrar</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-open-register">Criar conta</button>
+          </div>
+        </div>
+        <div id="user-logged-in" class="hidden">
+          <div class="user-head">
+            <strong id="lbl-user-name">Usuário</strong>
+            <span class="plan-pill" id="lbl-user-plan">FREE</span>
+          </div>
+          <div class="hint" id="lbl-user-email"></div>
+          <div class="quota-bar-wrap">
+            <div class="quota-label" id="lbl-quota-text">Carregando cota...</div>
+            <div class="quota-track"><div class="quota-fill" id="quota-fill" style="width:0%"></div></div>
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-go-account">Planos / Conta</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-logout">Sair</button>
+          </div>
         </div>
       </div>
 
@@ -30,13 +107,16 @@
         <button class="nav-btn" data-tab="diff">
           <span>⚖️</span> Comparador de Versões
         </button>
-        <button class="nav-btn" data-tab="admin">
+        <button class="nav-btn" data-tab="account">
+          <span>👤</span> Conta &amp; Planos
+        </button>
+        <button class="nav-btn hidden" data-tab="admin" id="nav-admin-btn">
           <span>⚙️</span> Painel Admin
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <label class="field-label" for="global-edition">Edição Ativa</label>
+        <label class="field-label" for="global-edition">Edição Ativa do Vade Mecum</label>
         <select id="global-edition" class="select">
           <option value="live">Mais recente (live)</option>
         </select>
@@ -48,7 +128,7 @@
           </div>
           <div class="status-row">
             <span class="dot" id="dot-gemini"></span>
-            <span id="lbl-gemini">Verificando Gemini...</span>
+            <span id="lbl-gemini">Verificando IA...</span>
           </div>
         </div>
       </div>
@@ -59,8 +139,9 @@
       <section class="tab-panel active" id="tab-chat">
         <header class="panel-header">
           <div>
-            <h2>Agente Jurídico por Grafo de Conhecimento</h2>
-            <p>Respostas ancoradas em URNs oficiais com verificação automática de vigência e remissões.</p>
+            <div class="eyebrow">AGENTE LEGAL GRAPHRAG</div>
+            <h2>Pesquisa Jurídica por Grafo de Conhecimento</h2>
+            <p>Respostas estruturadas, links oficiais Planalto/LexML, verificação de vigência e conexões visuais entre leis.</p>
           </div>
         </header>
 
@@ -71,21 +152,21 @@
           <button class="chip" data-prompt="Quais são as competências do Comitê Gestor do IBS (CGIBS) na LC 227/2026?">
             CGIBS na LC 227/2026
           </button>
-          <button class="chip" data-prompt="Qual o prazo decadencial do crédito tributário no art. 173 do CTN e quais súmulas se aplicam?">
-            Decadência CTN Art. 173 + Súmulas
+          <button class="chip" data-prompt="Qual o prazo decadencial e prescricional do crédito tributário nos arts. 173 e 174 do CTN e quais súmulas se aplicam?">
+            Decadência &amp; Prescrição (CTN + Súmulas)
           </button>
-          <button class="chip" data-prompt="O que mudou no art. 47 da LC 214 entre a edição v2026.2 e a v2027.1-fev?">
-            Diff Art. 47 LC 214 (2026.2 vs 2027.1)
+          <button class="chip" data-prompt="O que o CDC estabelece no art. 42 sobre a cobrança e exposição ao ridículo do consumidor inadimplente?">
+            CDC Art. 42 (Consumidor)
           </button>
         </div>
 
         <div class="chat-feed" id="chat-feed">
           <div class="chat-msg assistant">
-            <div class="msg-meta">Agente Vade Mecum • Pronto</div>
+            <div class="msg-meta">Vade Mecum Pro • Pronto</div>
             <div class="msg-body">
-              Olá! Pergunte sobre legislação brasileira, Direito Tributário, Reforma Tributária (EC 132/2023, LC 214/2025, LC 227/2026) ou súmulas.
+              Pergunte sobre qualquer tema da Constituição, Códigos (CC, CPC, CP, CPP, CLT, CDC, ECA, CTN), Reforma Tributária (EC 132/2023, LC 214/2025, LC 227/2026) ou Súmulas do STF e STJ.
               <br /><br />
-              Se ainda não carregou dados no grafo ou não configurou sua chave da Gemini API, abra o <strong>Painel Admin</strong> na barra lateral.
+              Cada resposta traz <strong>fundamentação ancorada em artigos vigentes</strong>, <strong>links oficiais</strong> e a <strong>perspectiva visual das relações no grafo de conhecimento</strong>.
             </div>
           </div>
         </div>
@@ -106,8 +187,9 @@
       <section class="tab-panel" id="tab-search">
         <header class="panel-header">
           <div>
-            <h2>Busca Híbrida (Léxica BM25 + Semântica Gemini + Grafo)</h2>
-            <p>Combina correspondência exata de dispositivos, similaridade vetorial RRF e expansão de remissões e súmulas.</p>
+            <div class="eyebrow">RECUPERAÇÃO HÍBRIDA</div>
+            <h2>Busca Léxica (BM25) + Semântica + Expansão em Grafo</h2>
+            <p>Combine correspondência exata de dispositivos com similaridade semântica, remissões cruzadas e súmulas vinculadas.</p>
           </div>
         </header>
 
@@ -133,12 +215,13 @@
         <div id="search-results" class="results-grid"></div>
       </section>
 
-      <!-- === TAB 3: EXPLORADOR DE GRAFO === -->
+      <!-- === TAB 3: EXPLORADOR VISUAL DE GRAFO (CATEGORIAS E RELAÇÕES) === -->
       <section class="tab-panel" id="tab-graph">
         <header class="panel-header">
           <div>
-            <h2>Explorador Visual do Grafo Jurídico</h2>
-            <p>Clique em qualquer nó para inspecionar o texto ou navegar pelas conexões (<code>PAI_DE</code>, <code>REMITE_A</code>, <code>INTERPRETA</code>).</p>
+            <div class="eyebrow">GRAFO DE CONHECIMENTO</div>
+            <h2>Explorador Visual por Categorias Jurídicas e Relações</h2>
+            <p>Filtre ramos do Direito e tipos de aresta. Clique em qualquer nó para inspecionar o texto ou navegar pelas conexões.</p>
           </div>
         </header>
 
@@ -147,7 +230,7 @@
             type="text"
             id="graph-urn"
             class="input"
-            placeholder="URN do dispositivo (ex.: urn:lex:br:federal:lei.complementar:2026-01-13;227!art1)"
+            placeholder="URN (ex.: urn:lex:br:federal:lei.complementar:2026-01-13;227!art1)"
             required
           />
           <select id="graph-depth" class="select compact">
@@ -157,20 +240,24 @@
           <button type="submit" class="btn btn-primary">Carregar Subgrafo</button>
         </form>
 
+        <div class="graph-filters-bar">
+          <div>
+            <div class="filter-title">Categorias Jurídicas</div>
+            <div id="graph-cat-filters" class="filter-pills"></div>
+          </div>
+          <div>
+            <div class="filter-title">Tipos de Relação</div>
+            <div id="graph-rel-filters" class="filter-pills"></div>
+          </div>
+        </div>
+
         <div class="graph-layout">
           <div class="graph-canvas-wrap">
-            <div class="graph-legend">
-              <span class="leg"><i class="sw center"></i>Dispositivo Central</span>
-              <span class="leg"><i class="sw parent"></i>Pai / Caput</span>
-              <span class="leg"><i class="sw remissao"></i>Remissão</span>
-              <span class="leg"><i class="sw norma"></i>Norma Citada</span>
-              <span class="leg"><i class="sw sumula"></i>Súmula STF/STJ</span>
-            </div>
             <svg id="graph-svg" viewBox="0 0 820 500"></svg>
           </div>
           <aside class="graph-inspector" id="graph-inspector">
             <h3>Inspetor de Nó</h3>
-            <p class="muted">Selecione um nó no grafo ou clique em "Ver no Grafo" em um resultado de busca.</p>
+            <p class="muted">Selecione um nó no grafo ou clique em "Ver no Grafo" em um resultado de busca ou resposta do agente.</p>
           </aside>
         </div>
       </section>
@@ -179,8 +266,9 @@
       <section class="tab-panel" id="tab-diff">
         <header class="panel-header">
           <div>
-            <h2>Comparador Temporal de Versões do Vade Mecum</h2>
-            <p>Compare a redação e o status de vigência de qualquer dispositivo entre duas edições/snapshots.</p>
+            <div class="eyebrow">VERSIONAMENTO TEMPORAL</div>
+            <h2>Comparador de Versões do Vade Mecum</h2>
+            <p>Compare lado a lado a redação e o status de vigência de qualquer dispositivo entre duas edições.</p>
           </div>
         </header>
 
@@ -200,19 +288,98 @@
         <div id="diff-output" class="diff-output"></div>
       </section>
 
-      <!-- === TAB 5: PAINEL ADMINISTRATIVO === -->
+      <!-- === TAB 5: CONTA, PLANOS (ASAAS) & HISTÓRICO === -->
+      <section class="tab-panel" id="tab-account">
+        <header class="panel-header">
+          <div>
+            <div class="eyebrow">MINHA CONTA &amp; ASSINATURA</div>
+            <h2>Planos, Consumo e Histórico Privado</h2>
+            <p>Gerencie seu plano Freemium, PRO (R$ 20/mês) ou Premium (R$ 50/mês) com pagamento via Pix ou Cartão no Asaas.</p>
+          </div>
+        </header>
+
+        <div id="account-guest-banner" class="card hidden">
+          <h3>Faça login ou crie sua conta gratuita</h3>
+          <p class="muted">Crie uma conta em segundos para acompanhar suas cotas, salvar o histórico de consultas e fazer upgrade de plano.</p>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary" onclick="openAuthModal('register')">Criar conta grátis (2/dia)</button>
+            <button type="button" class="btn btn-ghost" onclick="openAuthModal('login')">Já tenho conta</button>
+          </div>
+        </div>
+
+        <div id="account-content" class="form-stack">
+          <div class="card">
+            <h3>💳 Escolher ou Atualizar Plano (Pagamento Asaas — Pix / Cartão)</h3>
+            <div class="form-two" style="max-width:560px;">
+              <div class="form-row">
+                <label class="field-label">CPF ou CNPJ (recomendado para boleto/Pix Asaas)</label>
+                <input type="text" id="checkout-cpf" class="input" placeholder="000.000.000-00" />
+              </div>
+              <div class="form-row">
+                <label class="field-label">Forma preferencial</label>
+                <select id="checkout-billing" class="select">
+                  <option value="UNDEFINED">Pix ou Cartão (escolher na fatura)</option>
+                  <option value="PIX">Pix</option>
+                  <option value="CREDIT_CARD">Cartão de Crédito</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="app-pricing-grid">
+              <div class="app-plan-card">
+                <div class="eyebrow">FREEMIUM</div>
+                <h4>Gratuito</h4>
+                <div class="app-plan-price">R$ 0 <span>/ mês</span></div>
+                <p class="muted">Até 2 consultas por dia no Agente GraphRAG.</p>
+                <span class="badge" id="badge-plan-free">Plano base</span>
+              </div>
+
+              <div class="app-plan-card featured">
+                <div class="eyebrow" style="color:var(--brand-mint);">MAIS POPULAR</div>
+                <h4>Plano PRO</h4>
+                <div class="app-plan-price">R$ 20 <span>/ mês</span></div>
+                <p>Até 100 consultas por mês, grafo completo, diff de edições e histórico salvo.</p>
+                <button type="button" class="btn btn-mint" onclick="startCheckout('pro')">Assinar PRO (R$ 20/mês)</button>
+              </div>
+
+              <div class="app-plan-card">
+                <div class="eyebrow">ALTO DESEMPENHO</div>
+                <h4>Plano Premium</h4>
+                <div class="app-plan-price">R$ 50 <span>/ mês por usuário</span></div>
+                <p class="muted">Consultas ilimitadas (uso individual justo), até 2 sessões simultâneas e prioridade.</p>
+                <button type="button" class="btn btn-primary" onclick="startCheckout('premium')">Assinar Premium (R$ 50/mês)</button>
+              </div>
+            </div>
+
+            <div id="checkout-feedback" class="feedback hidden"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3>🕓 Meu Histórico Recente de Consultas</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-chats">Atualizar</button>
+            </div>
+            <div id="user-chat-history" class="history-list">
+              <p class="muted">Nenhuma consulta salva ainda.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- === TAB 6: PAINEL ADMINISTRATIVO (RESTRITO A ROLE ADMIN) === -->
       <section class="tab-panel" id="tab-admin">
         <header class="panel-header">
           <div>
+            <div class="eyebrow">ADMINISTRAÇÃO DA PLATAFORMA</div>
             <h2>Painel Administrativo</h2>
-            <p>Configure a chave da Gemini API, a conexão Neo4j, atualize versões do Vade Mecum e importe Súmulas oficiais STF/STJ.</p>
+            <p>Gerencie chaves de API (Gemini, Google OAuth, Asaas), usuários/planos, atualizações incrementais e Súmulas STF/STJ.</p>
           </div>
         </header>
 
         <div class="admin-grid">
-          <!-- Card 1: Gemini API & Neo4j -->
+          <!-- Card 1: Credenciais Gemini, Neo4j, Google OAuth & Asaas -->
           <div class="card">
-            <h3>🔑 Credenciais da Gemini API & Banco de Grafos</h3>
+            <h3>🔑 Credenciais (Gemini, Neo4j, Google OAuth &amp; Asaas)</h3>
             <form id="admin-config-form" class="form-stack">
               <div class="form-row">
                 <label class="field-label">Backend de Armazenamento</label>
@@ -232,7 +399,7 @@
                     type="password"
                     id="cfg-gemini-key"
                     class="input"
-                    placeholder="Cole uma nova chave AIza... (deixe vazio para manter a atual)"
+                    placeholder="Cole uma nova chave AIza... (deixe vazio para manter)"
                     autocomplete="off"
                   />
                   <button type="button" class="btn btn-ghost" id="btn-toggle-key">Mostrar</button>
@@ -242,7 +409,7 @@
 
               <div class="form-two">
                 <div class="form-row">
-                  <label class="field-label">Modelo Generativo (Agente)</label>
+                  <label class="field-label">Modelo Generativo</label>
                   <select id="cfg-gemini-model" class="select">
                     <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (recomendado)</option>
                     <option value="gemini-3.5-flash">gemini-3.5-flash</option>
@@ -253,11 +420,11 @@
                   </select>
                 </div>
                 <div class="form-row">
-                  <label class="field-label">Dimensão Embeddings (MRL)</label>
+                  <label class="field-label">Dimensão Embeddings</label>
                   <select id="cfg-emb-dim" class="select">
                     <option value="768">768 (recomendado)</option>
                     <option value="1536">1536</option>
-                    <option value="3072">3072 (completo)</option>
+                    <option value="3072">3072</option>
                   </select>
                 </div>
               </div>
@@ -265,7 +432,7 @@
               <div class="form-two">
                 <div class="form-row">
                   <label class="field-label">Neo4j URI</label>
-                  <input type="text" id="cfg-neo4j-uri" class="input" placeholder="bolt://localhost:7687" />
+                  <input type="text" id="cfg-neo4j-uri" class="input" placeholder="bolt://neo4j:7687" />
                 </div>
                 <div class="form-row">
                   <label class="field-label">Neo4j Database</label>
@@ -280,13 +447,42 @@
                 </div>
                 <div class="form-row">
                   <label class="field-label">Neo4j Senha</label>
-                  <input
-                    type="password"
-                    id="cfg-neo4j-pass"
-                    class="input"
-                    placeholder="Deixe vazio para manter a atual"
-                    autocomplete="off"
-                  />
+                  <input type="password" id="cfg-neo4j-pass" class="input" placeholder="Deixe vazio para manter" autocomplete="off" />
+                </div>
+              </div>
+
+              <hr class="divider" />
+
+              <div class="form-row">
+                <label class="field-label">Google OAuth Client ID (Login com Google)</label>
+                <input type="text" id="cfg-google-client-id" class="input" placeholder="123456-abc.apps.googleusercontent.com" />
+              </div>
+
+              <div class="form-two">
+                <div class="form-row">
+                  <label class="field-label">
+                    Asaas API Key
+                    <span id="cfg-asaas-badge" class="badge">Não configurada</span>
+                  </label>
+                  <input type="password" id="cfg-asaas-key" class="input" placeholder="Deixe vazio para manter" autocomplete="off" />
+                </div>
+                <div class="form-row">
+                  <label class="field-label">Ambiente Asaas</label>
+                  <select id="cfg-asaas-env" class="select">
+                    <option value="sandbox">Sandbox (testes)</option>
+                    <option value="production">Produção</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-two">
+                <div class="form-row">
+                  <label class="field-label">Asaas Webhook Token</label>
+                  <input type="password" id="cfg-asaas-webhook" class="input" placeholder="Token secreto do webhook" autocomplete="off" />
+                </div>
+                <div class="form-row">
+                  <label class="field-label">URL Pública</label>
+                  <input type="text" id="cfg-public-url" class="input" placeholder="https://vade-mecum.pro" />
                 </div>
               </div>
 
@@ -299,30 +495,36 @@
             </form>
           </div>
 
-          <!-- Card 2: Base Curada + Upload de Súmulas STF/STJ + Demo Rápida -->
+          <!-- Card 2: Gestão de Usuários e Planos -->
           <div class="card">
-            <h3>📚 Súmulas STF / STJ (Base Curada + Upload Oficial)</h3>
-            <p class="muted">
-              Carregue a base curada oficial expandida (35 Súmulas Vinculantes do STF e Súmulas do STJ) ou faça upload de arquivo
-              <code>.html</code>/<code>.json</code>/<code>.txt</code> salvo diretamente dos portais STF/STJ no seu navegador.
-            </p>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3>👥 Usuários Cadastrados &amp; Planos</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-users">Atualizar</button>
+            </div>
+            <p class="muted">Altere manualmente o plano (Free / PRO / Premium) ou o papel (User / Admin) de qualquer conta.</p>
+            <div id="admin-users-list" class="users-table-wrap">
+              <p class="muted">Carregando usuários...</p>
+            </div>
+            <div id="admin-users-feedback" class="feedback hidden"></div>
+          </div>
 
+          <!-- Card 3: Base Curada + Upload de Súmulas STF/STJ -->
+          <div class="card">
+            <h3>📚 Súmulas STF / STJ (Base Curada + Upload)</h3>
             <div class="form-stack">
               <div class="btn-group">
                 <button type="button" class="btn btn-primary" id="btn-load-curated-sumulas">
-                  Carregar Base Curada (35 Súmulas STF/STJ)
+                  Carregar Base Curada (35 Súmulas)
                 </button>
                 <button type="button" class="btn btn-secondary" id="btn-load-demo">
                   Carregar Base Demo (2026.2 + 2027.1)
                 </button>
               </div>
-
               <hr class="divider" />
-
               <form id="upload-sumulas-form" class="form-stack">
                 <div class="form-two">
                   <div class="form-row">
-                    <label class="field-label">Tribunal do Arquivo/Texto</label>
+                    <label class="field-label">Tribunal</label>
                     <select id="up-sum-tribunal" class="select">
                       <option value="STF">STF</option>
                       <option value="STJ">STJ</option>
@@ -333,42 +535,24 @@
                     <input type="file" id="up-sum-file" class="input file-input" accept=".html,.htm,.json,.txt" />
                   </div>
                 </div>
-
                 <label class="checkbox-inline">
-                  <input type="checkbox" id="up-sum-sv" /> Marcar como Súmula Vinculante (STF)
+                  <input type="checkbox" id="up-sum-sv" /> Súmula Vinculante (STF)
                 </label>
-
-                <div class="form-row">
-                  <label class="field-label">Ou cole o texto das súmulas diretamente</label>
-                  <textarea
-                    id="up-sum-text"
-                    class="input textarea"
-                    rows="3"
-                    placeholder="Ex.: Súmula Vinculante 31: É inconstitucional a incidência do ISS sobre locação de bens móveis..."
-                  ></textarea>
-                </div>
-
+                <textarea id="up-sum-text" class="input textarea" rows="2" placeholder="Ou cole o texto das súmulas..."></textarea>
                 <div class="btn-group">
-                  <button type="submit" class="btn btn-secondary">Importar Upload / Texto de Súmulas</button>
-                  <button type="button" class="btn btn-ghost" id="btn-import-sumulas">
-                    Tentar Coleta Online STF/STJ
-                  </button>
+                  <button type="submit" class="btn btn-secondary">Importar Upload / Texto</button>
+                  <button type="button" class="btn btn-ghost" id="btn-import-sumulas">Coleta Online STF/STJ</button>
                 </div>
               </form>
               <div id="sumulas-feedback" class="feedback hidden"></div>
             </div>
           </div>
 
-          <!-- Card 3: Upload de Lei / Código Salvo do Planalto (Diff Incremental) -->
-          <div class="card card-wide">
-            <h3>📤 Upload de Lei / Código (HTML ou TXT salvo do Planalto) — Diff Incremental</h3>
-            <p class="muted">
-              Abra a norma oficial no Planalto no seu navegador, salve como <code>.html</code>/<code>.htm</code> ou copie o texto e envie aqui.
-              O sistema decodifica automaticamente <code>cp1252</code>/<code>utf-8</code>, aplica o parser LC 95/1998 e recalcula embeddings apenas no que mudou.
-            </p>
-
+          <!-- Card 4: Upload de Lei / Código Salvo do Planalto -->
+          <div class="card">
+            <h3>📤 Upload de Lei / Código (Diff Incremental)</h3>
             <form id="upload-norma-form" class="form-stack">
-              <div class="form-three">
+              <div class="form-two">
                 <div class="form-row">
                   <label class="field-label">Norma do Catálogo</label>
                   <select id="up-norma-codigo" class="select"></select>
@@ -377,54 +561,30 @@
                   <label class="field-label">ID da Edição Alvo</label>
                   <input type="text" id="up-norma-edicao" class="input" value="v2027.1-fev" required />
                 </div>
-                <div class="form-row">
-                  <label class="field-label">Edição Anterior (para Diff)</label>
-                  <input type="text" id="up-norma-anterior" class="input" placeholder="Opcional (detecta última)" />
-                </div>
               </div>
-
               <div class="form-two">
                 <div class="form-row">
-                  <label class="field-label">Arquivo salvo do Planalto (.html, .htm, .txt)</label>
+                  <label class="field-label">Arquivo (.html, .htm, .txt)</label>
                   <input type="file" id="up-norma-file" class="input file-input" accept=".html,.htm,.txt" />
                 </div>
                 <div class="form-row">
-                  <label class="field-label">Descrição da Atualização</label>
-                  <input type="text" id="up-norma-desc" class="input" value="Upload oficial do Planalto" />
+                  <label class="field-label">Edição Anterior (Diff)</label>
+                  <input type="text" id="up-norma-anterior" class="input" placeholder="Opcional" />
                 </div>
               </div>
-
-              <div class="form-row">
-                <label class="field-label">Ou cole o texto articulado (Art. 1º, § 1º, incisos...)</label>
-                <textarea
-                  id="up-norma-text"
-                  class="input textarea"
-                  rows="4"
-                  placeholder="Art. 1º Fica instituído..."
-                ></textarea>
-              </div>
-
-              <div class="checkbox-row">
-                <label class="checkbox-inline">
-                  <input type="checkbox" id="up-norma-skip-emb" /> Pular geração de embeddings (apenas grafo + BM25)
-                </label>
-              </div>
-
-              <div class="btn-group">
-                <button type="submit" class="btn btn-primary">Importar Norma e Calcular Diff</button>
-              </div>
+              <input type="hidden" id="up-norma-desc" value="Upload oficial do Planalto" />
+              <textarea id="up-norma-text" class="input textarea" rows="2" placeholder="Ou cole o texto articulado (Art. 1º...)"></textarea>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="up-norma-skip-emb" /> Pular geração de embeddings
+              </label>
+              <button type="submit" class="btn btn-primary">Importar Norma e Calcular Diff</button>
               <div id="upload-norma-feedback" class="feedback hidden"></div>
             </form>
           </div>
 
-          <!-- Card 4: Ingestão Online em Lote do Planalto -->
+          <!-- Card 5: Ingestão Online em Lote com Progresso -->
           <div class="card card-wide">
-            <h3>🔄 Ingestão Online em Lote (Planalto Oficial)</h3>
-            <p class="muted">
-              Selecione as normas oficiais abaixo para baixar do Planalto, parsear conforme LC 95/1998 e publicar uma nova edição
-              recalculando embeddings apenas nos dispositivos alterados ou adicionados.
-            </p>
-
+            <h3>🔄 Ingestão Online em Lote (Planalto Oficial) — Com Progresso em Tempo Real</h3>
             <form id="admin-ingest-form" class="form-stack">
               <div class="form-three">
                 <div class="form-row">
@@ -432,7 +592,7 @@
                   <input type="text" id="ing-edicao" class="input" value="v2027.1-fev" required />
                 </div>
                 <div class="form-row">
-                  <label class="field-label">Edição Anterior (para Diff)</label>
+                  <label class="field-label">Edição Anterior (Diff)</label>
                   <input type="text" id="ing-anterior" class="input" placeholder="Opcional (detecta última)" />
                 </div>
                 <div class="form-row">
@@ -440,34 +600,17 @@
                   <input type="text" id="ing-desc" class="input" value="Atualização oficial Planalto" />
                 </div>
               </div>
-
               <div class="checkbox-row">
-                <label class="checkbox-inline">
-                  <input type="checkbox" id="ing-force" /> Ignorar cache HTTP local
-                </label>
-                <label class="checkbox-inline">
-                  <input type="checkbox" id="ing-skip-emb" /> Pular geração de embeddings (apenas grafo + BM25)
-                </label>
+                <label class="checkbox-inline"><input type="checkbox" id="ing-force" /> Ignorar cache HTTP local</label>
+                <label class="checkbox-inline"><input type="checkbox" id="ing-skip-emb" /> Pular geração de embeddings</label>
               </div>
-
               <div id="catalog-checkboxes" class="catalog-grid"></div>
-
               <div class="btn-group">
-                <button type="submit" class="btn btn-primary" id="btn-run-ingest">
-                  Executar Ingestão / Atualização Incremental
-                </button>
-                <button type="button" class="btn btn-danger hidden" id="btn-cancel-ingest">
-                  Cancelar Ingestão
-                </button>
-                <button type="button" class="btn btn-ghost" id="btn-select-tributario">
-                  Selecionar Tributário + Reforma
-                </button>
-                <button type="button" class="btn btn-ghost" id="btn-select-all">
-                  Selecionar Todas
-                </button>
+                <button type="submit" class="btn btn-primary" id="btn-run-ingest">Executar Ingestão Incremental</button>
+                <button type="button" class="btn btn-danger hidden" id="btn-cancel-ingest">Cancelar Ingestão</button>
+                <button type="button" class="btn btn-ghost" id="btn-select-tributario">Tributário + Reforma</button>
+                <button type="button" class="btn btn-ghost" id="btn-select-all">Todas</button>
               </div>
-
-              <!-- Painel de Progresso em Tempo Real -->
               <div id="ingest-progress-box" class="progress-box hidden">
                 <div class="progress-header">
                   <div>
@@ -476,14 +619,11 @@
                   </div>
                   <strong id="prog-percent" class="prog-pct">0%</strong>
                 </div>
-                <div class="progress-track">
-                  <div id="prog-bar-fill" class="progress-fill" style="width: 0%"></div>
-                </div>
+                <div class="progress-track"><div id="prog-bar-fill" class="progress-fill" style="width: 0%"></div></div>
                 <div id="prog-totals" class="score-row"></div>
                 <div id="prog-normas-pills" class="prog-pills"></div>
                 <pre id="prog-logs" class="prog-logs"></pre>
               </div>
-
               <div id="ingest-feedback" class="feedback hidden"></div>
             </form>
           </div>
@@ -492,6 +632,6 @@
     </main>
   </div>
 
-  <script src="static/app.js?v=2"></script>
+  <script src="static/app.js?v=3"></script>
 </body>
 </html>

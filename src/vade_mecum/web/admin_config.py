@@ -28,6 +28,11 @@ ENV_KEY_MAP = {
     "neo4j_database": "NEO4J_DATABASE",
     "storage_backend": "STORAGE_BACKEND",
     "default_edition": "DEFAULT_EDITION",
+    "google_client_id": "GOOGLE_CLIENT_ID",
+    "asaas_api_key": "ASAAS_API_KEY",
+    "asaas_env": "ASAAS_ENV",
+    "asaas_webhook_token": "ASAAS_WEBHOOK_TOKEN",
+    "public_base_url": "PUBLIC_BASE_URL",
 }
 
 
@@ -55,6 +60,12 @@ class AdminConfigPublic(BaseModel):
     neo4j_password_configured: bool = False
     neo4j_database: str = "neo4j"
     default_edition: str = "live"
+    google_client_id: str = ""
+    asaas_api_key_configured: bool = False
+    asaas_api_key_masked: str = ""
+    asaas_env: str = "sandbox"
+    asaas_webhook_token_configured: bool = False
+    public_base_url: str = "https://vade-mecum.pro"
     env_file: str = ".env"
 
 
@@ -74,6 +85,11 @@ class AdminConfigUpdate(BaseModel):
     neo4j_password: str | None = None
     neo4j_database: str | None = None
     default_edition: str | None = None
+    google_client_id: str | None = None
+    asaas_api_key: str | None = None
+    asaas_env: Literal["sandbox", "production"] | None = None
+    asaas_webhook_token: str | None = None
+    public_base_url: str | None = None
 
 
 class RuntimeConfigManager:
@@ -129,6 +145,12 @@ class RuntimeConfigManager:
             neo4j_password_configured=bool(settings.neo4j_password.strip()),
             neo4j_database=settings.neo4j_database,
             default_edition=settings.default_edition,
+            google_client_id=settings.google_client_id,
+            asaas_api_key_configured=bool(settings.asaas_api_key.strip()),
+            asaas_api_key_masked=mask_secret(settings.asaas_api_key),
+            asaas_env=settings.asaas_env,
+            asaas_webhook_token_configured=bool(settings.asaas_webhook_token.strip()),
+            public_base_url=settings.public_base_url,
             env_file=str(self.env_path),
         )
 
@@ -154,6 +176,9 @@ class RuntimeConfigManager:
             "neo4j_user",
             "neo4j_database",
             "default_edition",
+            "google_client_id",
+            "asaas_env",
+            "public_base_url",
         ]
         for fname in simple_fields:
             val = getattr(payload, fname)
@@ -162,6 +187,18 @@ class RuntimeConfigManager:
 
         if payload.neo4j_password is not None and payload.neo4j_password.strip():
             updates["NEO4J_PASSWORD"] = payload.neo4j_password.strip()
+        if (
+            payload.asaas_api_key is not None
+            and payload.asaas_api_key.strip()
+            and "•" not in payload.asaas_api_key
+        ):
+            updates["ASAAS_API_KEY"] = payload.asaas_api_key.strip()
+        if (
+            payload.asaas_webhook_token is not None
+            and payload.asaas_webhook_token.strip()
+            and "•" not in payload.asaas_webhook_token
+        ):
+            updates["ASAAS_WEBHOOK_TOKEN"] = payload.asaas_webhook_token.strip()
 
         if updates:
             self._write_env_updates(updates)

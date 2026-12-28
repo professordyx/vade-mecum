@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vade Mecum Pro — Pesquisa Jurídica por Grafo de Conhecimento</title>
+  <meta name="description" content="Agente jurídico brasileiro baseado em Grafo de Conhecimento (Legal GraphRAG): busca híbrida, remissões entre leis, Súmulas STF/STJ e comparação de versões do Vade Mecum." />
+  <link rel="stylesheet" href="static/theme.css?v=3" />
+  <link rel="stylesheet" href="static/landing.css?v=3" />
+</head>
+<body>
+  <!-- === HERO + HEADER EMBUTIDO (FORMATO AUTOPRO.CENTER) === -->
+  <section class="lp-hero">
+    <svg class="lp-diagrama" viewBox="0 0 520 420" fill="none" aria-hidden="true">
+      <line x1="120" y1="110" x2="290" y2="95" stroke="#8CC6BD" stroke-width="1.5" />
+      <line x1="290" y1="95" x2="410" y2="205" stroke="#8CC6BD" stroke-width="1.5" stroke-dasharray="5 4" />
+      <line x1="120" y1="110" x2="210" y2="255" stroke="#8CC6BD" stroke-width="1.5" />
+      <line x1="210" y1="255" x2="410" y2="205" stroke="#8CC6BD" stroke-width="1.5" />
+      <line x1="210" y1="255" x2="340" y2="345" stroke="#8CC6BD" stroke-width="1.5" stroke-dasharray="7 3 2 3" />
+      <rect x="40" y="80" width="160" height="58" rx="12" stroke="#8CC6BD" stroke-width="1.6" />
+      <rect x="230" y="64" width="160" height="58" rx="12" stroke="#8CC6BD" stroke-width="1.6" />
+      <polygon points="410,165 456,205 410,245 364,205" stroke="#8CC6BD" stroke-width="1.6" />
+      <rect x="125" y="226" width="170" height="58" rx="12" stroke="#8CC6BD" stroke-width="1.6" />
+      <circle cx="340" cy="345" r="30" stroke="#8CC6BD" stroke-width="1.6" />
+    </svg>
+
+    <div class="lp-wrap">
+      <header class="lp-topo">
+        <a href="./" class="lp-brand">
+          <div class="lp-brand-mark">§</div>
+          <div class="lp-brand-text">
+            <strong>Vade Mecum Pro</strong>
+            <span>Legal GraphRAG · vade-mecum.pro</span>
+          </div>
+        </a>
+
+        <div class="lp-topo-acoes">
+          <button type="button" class="theme-toggle on-dark" id="lp-theme-toggle">🌙 Escuro</button>
+          <a href="app?auth=login" class="lp-btn-outline-light">Entrar</a>
+          <a href="app?auth=register" class="lp-btn-mint" style="padding: 9px 16px;">Criar conta grátis</a>
+        </div>
+      </header>
+
+      <div class="lp-hero-grid">
+        <p class="lp-eyebrow">PESQUISA JURÍDICA POR GRAFO DE CONHECIMENTO</p>
+        <h1 class="lp-titulo">Da dúvida jurídica ao artigo exato — sem alucinação.</h1>
+        <p class="lp-lead">
+          Busca híbrida (léxica BM25 + semântica) conectada a um grafo temporal da legislação brasileira oficial.
+          Cada resposta exibe os artigos vigentes, remissões cruzadas entre leis, Súmulas STF/STJ e links diretos para o Planalto e LexML.
+        </p>
+
+        <div class="lp-ctas">
+          <a href="app?auth=register" class="lp-btn-mint">Começar grátis (2 consultas/dia) →</a>
+          <a href="#planos" class="lp-btn-ghost-dark">Ver planos e vantagens</a>
+        </div>
+        <p class="lp-convite">Acesso imediato com e-mail ou conta Google. Sem cartão de crédito no plano gratuito.</p>
+
+        <ul class="lp-confianca">
+          <li>✓ Fontes oficiais abertas (Planalto, LexML, STF e STJ)</li>
+          <li>✓ Auditoria automática de vigência e revogações</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- === PREVIEW DE RASTREABILIDADE (3 COLUNAS — FORMATO AUTOPRO.CENTER) === -->
+  <section class="lp-secao lp-secao-white">
+    <div class="lp-wrap">
+      <p class="lp-eyebrow lp-eyebrow-dark">RASTREABILIDADE NORMATIVA</p>
+      <h2 class="lp-h2">Cada resposta mostra exatamente de qual artigo veio.</h2>
+      <p class="lp-sub">
+        Em vez de texto genérico, o agente percorre a árvore da lei (LC 95/1998), segue as remissões no grafo e ancora cada afirmação em uma URN oficial verificada.
+      </p>
+
+      <div class="demo-window">
+        <div class="demo-topbar">
+          <strong>Consulta: Não cumulatividade do IBS e competência do CGIBS na Reforma Tributária</strong>
+          <span class="demo-badge">Edição v2027.1-fev · Vigência verificada</span>
+        </div>
+
+        <div class="demo-cols">
+          <div class="demo-col">
+            <div class="demo-col-label">1. Pergunta do Usuário</div>
+            <div class="demo-quote">
+              "Como funciona o aproveitamento de créditos do IBS na LC 214/2025 e qual o papel do Comitê Gestor (CGIBS) na LC 227/2026?"
+            </div>
+            <div class="demo-quote" style="font-size: 12px; color: var(--text-muted);">
+              Roteador detectou: <strong>Reforma Tributária</strong> + busca híbrida BM25 &amp; Semântica + expansão de 2 saltos no grafo.
+            </div>
+          </div>
+
+          <div class="demo-col">
+            <div class="demo-col-label">2. Grafo de Leis e Súmulas</div>
+            <div class="demo-node-card cat-const">
+              <span><strong>CF/88 · Art. 156-A e 156-B</strong></span>
+              <span class="demo-pill const">Constitucional</span>
+            </div>
+            <div class="demo-node-card cat-ref">
+              <span><strong>LC 214/2025 · Art. 4º e 47</strong></span>
+              <span class="demo-pill">REMITE_A</span>
+            </div>
+            <div class="demo-node-card cat-ref">
+              <span><strong>LC 227/2026 · Art. 1º e 2º</strong></span>
+              <span class="demo-pill">ALTERA</span>
+            </div>
+            <div class="demo-node-card cat-sum">
+              <span><strong>STF-SV-8 · STJ-555</strong></span>
+              <span class="demo-pill sum">INTERPRETA</span>
+            </div>
+          </div>
+
+          <div class="demo-col">
+            <div class="demo-col-label">3. Resposta Estruturada</div>
+            <div class="demo-quote">
+              <strong>Síntese:</strong> O IBS adota não cumulatividade plena (CF/88, Art. 156-A) com liquidação financeira / <em>split payment</em> (LC 214, Art. 47) e arrecadação centralizada pelo CGIBS (LC 227, Art. 1º).
+              <br /><br />
+              <span style="color: var(--brand-teal); font-weight: 700;">Planalto ↗ · LexML URN ↗ · Ver no Grafo</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-footer">
+          <span>Grafo de conhecimento, citações auditadas e comparador temporal entre edições do Vade Mecum</span>
+          <span>Exemplo ilustrativo</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- === DIAGNÓSTICO / DOR (01–03) === -->
+  <section class="lp-secao lp-secao-alt">
+    <div class="lp-wrap split-grid">
+      <div>
+        <p class="lp-eyebrow lp-eyebrow-dark">O PROBLEMA</p>
+        <h2 class="lp-h2">Por que pesquisar leis com IA genérica ainda gera risco.</h2>
+        <p class="lp-sub" style="margin-bottom: 16px;">
+          Chatbots comuns não conhecem a hierarquia real dos códigos nem o histórico de alterações recentes da legislação brasileira.
+        </p>
+        <div class="callout-mint">
+          Uma citação revogada ou um inciso trocado compromete peças, pareceres e estudos para OAB e concursos. Rastreabilidade por grafo elimina o achismo.
+        </div>
+      </div>
+
+      <div class="numbered-list">
+        <div class="numbered-item">
+          <div class="num-idx">01</div>
+          <div>
+            <h3>Alucinação de artigos e textos revogados</h3>
+            <p>Modelos genéricos misturam redações antigas e novas. No Vade Mecum Pro, cada dispositivo tem hash, status de vigência e trava anti-alucinação.</p>
+          </div>
+        </div>
+        <div class="numbered-item">
+          <div class="num-idx">02</div>
+          <div>
+            <h3>Reformas legislativas constantes</h3>
+            <p>A Reforma Tributária (EC 132, LC 214, LC 227) e novas emendas exigem comparação clara entre o texto anterior e o vigente.</p>
+          </div>
+        </div>
+        <div class="numbered-item">
+          <div class="num-idx">03</div>
+          <div>
+            <h3>Remissões e súmulas espalhadas</h3>
+            <p>Um único artigo do CTN ou da LC 214 remete à Constituição e é interpretado por súmulas do STF e STJ. O grafo reúne todas essas conexões em segundos.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- === VANTAGENS + MÉTRICAS (SEÇÃO ESCURA) === -->
+  <section id="vantagens" class="lp-secao lp-secao-dark">
+    <div class="lp-wrap">
+      <p class="lp-eyebrow">VANTAGENS DO SISTEMA</p>
+      <h2 class="lp-h2">O que muda na sua pesquisa jurídica.</h2>
+
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🔎</div>
+          <h3>Busca Híbrida Real</h3>
+          <p>Combina busca exata de artigos/leis (BM25) com busca semântica vetorial e fusão RRF.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🕸️</div>
+          <h3>Grafo por Categorias</h3>
+          <p>Visualize Constitucional, Tributário, Reforma Tributária, Civil, Penal, Trabalho e Súmulas com filtros por relação.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">⚖️</div>
+          <h3>Diff entre Edições</h3>
+          <p>Compare lado a lado o que mudou em cada artigo entre diferentes versões do Vade Mecum.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🔗</div>
+          <h3>Links Oficiais Diretos</h3>
+          <p>Toda fonte identificada traz link direto para o texto oficial no Planalto, LexML e portais dos tribunais.</p>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-item">
+          <div class="kpi-num">29.132</div>
+          <div class="kpi-desc">dispositivos oficiais estruturados em artigos, parágrafos, incisos e alíneas</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-num">4.593</div>
+          <div class="kpi-desc">conexões de remissão e alteração mapeadas automaticamente no grafo Neo4j</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-num">17+</div>
+          <div class="kpi-desc">códigos essenciais, Tributário, Reforma Tributária (EC 132, LC 214, LC 227) e Súmulas STF/STJ</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- === COMO FUNCIONA + SEGURANÇA === -->
+  <section class="lp-secao lp-secao-alt">
+    <div class="lp-wrap split-grid">
+      <div>
+        <p class="lp-eyebrow lp-eyebrow-dark">FLUXO DE USO</p>
+        <h2 class="lp-h2">Como funciona na prática.</h2>
+        <div class="numbered-list">
+          <div class="numbered-item">
+            <div class="num-idx">1.</div>
+            <div>
+              <h3>Crie sua conta em segundos</h3>
+              <p>Entre com e-mail e senha ou 1 clique com Google e comece gratuitamente com 2 consultas por dia.</p>
+            </div>
+          </div>
+          <div class="numbered-item">
+            <div class="num-idx">2.</div>
+            <div>
+              <h3>Pergunte ou busque por artigo</h3>
+              <p>Use linguagem natural ou cite o dispositivo exato (ex.: Art. 156-A da CF, Art. 173 do CTN, Art. 42 do CDC).</p>
+            </div>
+          </div>
+          <div class="numbered-item">
+            <div class="num-idx">3.</div>
+            <div>
+              <h3>Explore as conexões no grafo</h3>
+              <p>Veja visualmente quais leis se citam, quais emendas alteraram o texto e quais súmulas interpretam o artigo.</p>
+            </div>
+          </div>
+          <div class="numbered-item">
+            <div class="num-idx">4.</div>
+            <div>
+              <h3>Compare versões com segurança</h3>
+              <p>Acompanhe atualizações legislativas e evolua para PRO ou Premium quando precisar de maior volume.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-card">
+        <p class="lp-eyebrow lp-eyebrow-dark" style="margin-bottom: 10px;">GOVERNANÇA &amp; PRIVACIDADE</p>
+        <h3>Controle, vigência e transparência</h3>
+        <ul>
+          <li><strong>Histórico privado por usuário:</strong> suas consultas e histórico ficam isolados na sua conta individual.</li>
+          <li><strong>Base legislativa oficial aberta:</strong> textos públicos oficiais do Planalto, LexML e Tribunais Superiores com auditoria automática de vigência.</li>
+          <li><strong>Pagamento seguro via Asaas:</strong> assinatura mensal por Pix ou cartão de crédito com ativação imediata e cancelamento sem burocracia.</li>
+          <li><strong>Tema Claro e Escuro:</strong> conforto visual para longas sessões de pesquisa e estudo jurídico.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- === PLANOS E PREÇOS (DESIGN SYSTEM DG — CARD CENTRAL INVERTIDO) === -->
+  <section id="planos" class="lp-secao lp-secao-white">
+    <div class="lp-wrap">
+      <p class="lp-eyebrow lp-eyebrow-dark">PLANOS E PREÇOS</p>
+      <h2 class="lp-h2">Escolha o plano ideal para sua rotina jurídica.</h2>
+      <p class="lp-sub">
+        Comece gratuitamente com 2 consultas diárias e faça upgrade quando precisar de maior volume mensal ou uso contínuo.
+      </p>
+
+      <div class="pricing-grid">
+        <article class="plan-card">
+          <div class="plan-eyebrow">FREEMIUM</div>
+          <h3>Gratuito</h3>
+          <div class="plan-price">R$ 0 <small>/ mês</small></div>
+          <ul class="plan-list">
+            <li>Até <strong>2 consultas por dia</strong> no Agente GraphRAG</li>
+            <li>Busca híbrida (léxica + semântica)</li>
+            <li>Links oficiais Planalto e LexML</li>
+            <li>Perspectiva de conexões no grafo</li>
+            <li>Sem cartão de crédito</li>
+          </ul>
+          <a href="app?auth=register&plan=free" class="plan-btn">Começar grátis</a>
+        </article>
+
+        <article class="plan-card featured">
+          <div class="plan-eyebrow">MAIS POPULAR</div>
+          <h3>Plano PRO</h3>
+          <div class="plan-price">R$ 20 <small>/ mês</small></div>
+          <ul class="plan-list">
+            <li>Até <strong>100 consultas por mês</strong> no Agente GraphRAG</li>
+            <li>Explorador de Grafo completo com filtros por categoria</li>
+            <li>Comparador temporal de versões (Diff do Vade Mecum)</li>
+            <li>Histórico salvo de todas as suas consultas</li>
+            <li>Pagamento via Pix ou Cartão (Asaas)</li>
+          </ul>
+          <a href="app?auth=register&plan=pro" class="plan-btn">Assinar Plano PRO →</a>
+        </article>
+
+        <article class="plan-card">
+          <div class="plan-eyebrow">ALTO DESEMPENHO</div>
+          <h3>Plano Premium</h3>
+          <div class="plan-price">R$ 50 <small>/ mês por usuário</small></div>
+          <ul class="plan-list">
+            <li>Consultas <strong>ilimitadas</strong> (uso individual justo)</li>
+            <li>Todos os recursos do Plano PRO</li>
+            <li>Acesso prioritário a novas edições e leis especiais</li>
+            <li>Até 2 sessões simultâneas na mesma conta</li>
+            <li>Ideal para advogados, tributaristas e escritórios</li>
+          </ul>
+          <a href="app?auth=register&plan=premium" class="plan-btn">Assinar Premium</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- === CTA FINAL TEAL === -->
+  <section class="lp-secao lp-secao-alt" style="padding-top: 24px;">
+    <div class="lp-wrap">
+      <div class="cta-banner">
+        <div>
+          <h2>Comece agora sua pesquisa jurídica com grafo.</h2>
+          <p>Teste gratuitamente com 2 consultas por dia ou ative o Plano PRO em menos de 1 minuto.</p>
+        </div>
+        <a href="app?auth=register" class="cta-btn-white">Acessar o Vade Mecum Pro →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- === RODAPÉ === -->
+  <footer class="lp-rodape">
+    <div class="lp-wrap lp-rodape-inner">
+      <div><strong>Vade Mecum Pro</strong> · Pesquisa Jurídica por Grafo de Conhecimento · Diocélio Goulart</div>
+      <div>vade-mecum.pro</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("lp-theme-toggle");
+      const saved = localStorage.getItem("vademecum_theme");
+      const initial = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      function applyTheme(t) {
+        root.setAttribute("data-theme", t);
+        localStorage.setItem("vademecum_theme", t);
+        btn.textContent = t === "dark" ? "☀️ Claro" : "🌙 Escuro";
+      }
+      applyTheme(initial);
+      btn.addEventListener("click", () => {
+        applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+    })();
+  </script>
+</body>
+</html>

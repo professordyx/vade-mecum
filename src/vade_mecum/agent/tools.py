@@ -8,6 +8,7 @@ from typing import Any
 
 from vade_mecum.catalog import CATALOGO_NORMAS
 from vade_mecum.graph.store import GraphStore
+from vade_mecum.graph.taxonomy import resolve_category
 from vade_mecum.models import StatusVigencia
 from vade_mecum.search.hybrid import HybridLegalRetriever
 
@@ -150,6 +151,7 @@ class LegalAgentToolkit:
                 "id": urn,
                 "label": f"{n_code} {dev['rotulo']}",
                 "group": "center",
+                "category": resolve_category(n_code),
                 "norma_codigo": n_code,
                 "status": dev["status"],
                 "snippet": dev["snippet"],
@@ -165,10 +167,14 @@ class LegalAgentToolkit:
             tgroup = rel["target_group"]
 
             if src not in nodes:
+                is_sum = rtype == "INTERPRETA"
+                src_base = src.split("!")[0]
+                spec_src = _NORMAS_BY_URN.get(src_base)
                 nodes[src] = {
                     "id": src,
                     "label": rel["source_label"],
-                    "group": "sumula" if rtype == "INTERPRETA" else "parent",
+                    "group": "sumula" if is_sum else "parent",
+                    "category": resolve_category(spec_src.codigo if spec_src else "", is_sumula=is_sum),
                     "status": "ATIVA",
                     "snippet": "",
                     "url": "",
@@ -176,11 +182,13 @@ class LegalAgentToolkit:
             if dst not in nodes:
                 base_dst = dst.split("!")[0]
                 spec_dst = _NORMAS_BY_URN.get(base_dst)
+                dst_code = spec_dst.codigo if spec_dst else ""
                 nodes[dst] = {
                     "id": dst,
                     "label": rel["target_label"],
                     "group": tgroup,
-                    "norma_codigo": spec_dst.codigo if spec_dst else "",
+                    "category": resolve_category(dst_code, is_sumula=(tgroup == "sumula")),
+                    "norma_codigo": dst_code,
                     "status": "VIGENTE",
                     "snippet": rel["target_snippet"],
                     "url": spec_dst.url_planalto if spec_dst else (_lexml_url(base_dst) if dst.startswith("urn:") else ""),

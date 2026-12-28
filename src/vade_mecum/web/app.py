@@ -9,15 +9,16 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from vade_mecum.agent.orchestrator import LegalGraphRAGAgent
 from vade_mecum.agent.tools import LegalAgentToolkit
-from vade_mecum.catalog import buscar_norma_por_codigo, listar_normas
+from vade_mecum.catalog import CATALOGO_NORMAS, buscar_norma_por_codigo, listar_normas
 from vade_mecum.graph.store import GraphStore, InMemoryGraphStore, Neo4jGraphStore
+from vade_mecum.graph.taxonomy import get_taxonomy_payload, resolve_category
 from vade_mecum.graph.updater import VadeMecumUpdater
 from vade_mecum.ingestion.citations import extrair_remissoes
 from vade_mecum.ingestion.fetcher import (
@@ -28,6 +29,15 @@ from vade_mecum.ingestion.fetcher import (
 from vade_mecum.ingestion.parser import parse_norma_html, parse_norma_text
 from vade_mecum.ingestion.sumulas import SumulasConnector, parse_sumulas_content
 from vade_mecum.models import EdicaoVadeMecum, NormaParseada
+from vade_mecum.saas.asaas import AsaasClient
+from vade_mecum.saas.auth import (
+    create_jwt,
+    decode_jwt,
+    hash_password,
+    verify_google_id_token,
+    verify_password,
+)
+from vade_mecum.saas.database import PLANOS, SaaSDatabase
 from vade_mecum.search.embeddings import BaseEmbedder, GeminiEmbedder, LocalHashEmbedder
 from vade_mecum.search.hybrid import HybridLegalRetriever
 from vade_mecum.web.admin_config import (
@@ -38,6 +48,8 @@ from vade_mecum.web.admin_config import (
 from vade_mecum.web.jobs import IngestJobManager
 
 STATIC_DIR = Path(__file__).parent / "static"
+SESSION_COOKIE_NAME = "vm_session"
+_NORMAS_BY_URN = {n.urn_lex: n for n in CATALOGO_NORMAS}
 
 
 # === Modelos de Request/Response da API ===
@@ -97,6 +109,33 @@ class UploadSumulasRequest(BaseModel):
     filename: str = "sumulas.txt"
     content_base64: str | None = None
     content_text: str | None = None
+
+
+class RegisterRequest(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=180)
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=180)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(..., min_length=20)
+
+
+class CheckoutRequest(BaseModel):
+    plan_tier: Literal["pro", "premium"]
+    cpf_cnpj: str = ""
+    billing_type: Literal["UNDEFINED", "PIX", "CREDIT_CARD"] = "UNDEFINED"
+
+
+class AdminUserUpdateRequest(BaseModel):
+    plan_tier: Literal["free", "pro", "premium"] | None = None
+    role: Literal["user", "admin"] | None = None
+    is_active: bool | None = None
 
 
 class AppStateContainer:
@@ -268,15 +307,27 @@ def create_app(
     env_path: Path | None = None,
     store_override: GraphStore | None = None,
     embedder_override: BaseEmbedder | None = None,
+    db_path_override: Path | None = None,
+    require_auth: bool | None = None,
 ) -> FastAPI:
-    """Factory da aplicação FastAPI (facilita testes isolados e deploy em subcaminho)."""
+    """Factory da aplicação FastAPI (facilita testes isolados e deploy em subcaminho ou raiz)."""
     config_manager = RuntimeConfigManager(env_path=env_path)
     initial_settings, _ = config_manager.load_settings()
 
+    # Em testes com store_override sem require_auth explícito, mantém retrocompatibilidade sem login obrigatório
+    effective_require_auth = (
+        require_auth
+        if require_auth is not None
+        else (False if store_override is not None else initial_settings.require_auth)
+    )
+
+    saas_db_path = db_path_override or (initial_settings.data_dir / "vademecum_saas.db")
+    saas_db = SaaSDatabase(saas_db_path)
+
     app = FastAPI(
-        title="Vade Mecum Legal GraphRAG",
-        description="Interface Web, API de Busca Híbrida + Grafo de Conhecimento e Painel Administrativo.",
-        version="0.2.0",
+        title="Vade Mecum Pro — Legal GraphRAG",
+        description="SaaS de Pesquisa Jurídica por Grafo de Conhecimento (Neo4j + Gemini + Asaas).",
+        version="0.3.0",
         root_path=initial_settings.root_path,
     )
 
@@ -287,12 +338,313 @@ def create_app(
         embedder_override=embedder_override,
     )
 
+    def _extract_token(request: Request) -> str | None:
+        auth_hdr = request.headers.get("authorization") or ""
+        if auth_hdr.lower().startswith("bearer "):
+            return auth_hdr[7:].strip()
+        cookie_tok = request.cookies.get(SESSION_COOKIE_NAME)
+        return cookie_tok.strip() if cookie_tok else None
+
+    def _get_current_user(request: Request) -> tuple[dict[str, Any] | None, str | None]:
+        tok = _extract_token(request)
+        if not tok:
+            return None, None
+        settings, _ = config_manager.load_settings()
+        payload = decode_jwt(tok, settings.jwt_secret)
+        if not payload:
+            return None, None
+        jti = str(payload.get("jti") or "")
+        if not jti or not saas_db.is_session_valid(jti):
+            return None, None
+        user = saas_db.get_user_by_id(str(payload.get("sub") or ""))
+        if not user or not user.get("is_active"):
+            return None, None
+        return user, jti
+
+    def _public_user(user: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": user["id"],
+            "email": user["email"],
+            "nome": user["nome"],
+            "role": user["role"],
+            "plan_tier": user["plan_tier"],
+            "is_active": bool(user["is_active"]),
+            "created_at": user["created_at"],
+        }
+
+    def _issue_session_response(
+        response: Response, user: dict[str, Any], request: Request
+    ) -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        token, jti, exp = create_jwt(
+            user_id=user["id"],
+            email=user["email"],
+            role=user["role"],
+            secret=settings.jwt_secret,
+        )
+        saas_db.register_session(
+            user_id=user["id"],
+            jti=jti,
+            expires_at=exp,
+            plan_tier=user["plan_tier"],
+            user_agent=request.headers.get("user-agent", ""),
+        )
+        is_https = (
+            request.headers.get("x-forwarded-proto") == "https"
+            or request.url.scheme == "https"
+        )
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            httponly=True,
+            samesite="lax",
+            secure=is_https,
+            max_age=7 * 24 * 3600,
+            path="/",
+        )
+        return {
+            "user": _public_user(user),
+            "quota": saas_db.get_quota_status(user),
+            "token": token,
+        }
+
+    @app.middleware("http")
+    async def admin_role_guard(request: Request, call_next: Any) -> Any:
+        if effective_require_auth and request.url.path.startswith("/api/admin"):
+            user, _ = _get_current_user(request)
+            if not user:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Autenticação necessária para acessar o Painel Administrativo."},
+                )
+            if user["role"] != "admin":
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Acesso restrito a administradores da plataforma."},
+                )
+        return await call_next(request)
+
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/", include_in_schema=False)
-    def serve_index() -> FileResponse:
+    def serve_landing() -> FileResponse:
+        landing = STATIC_DIR / "landing.html"
+        return FileResponse(landing if landing.exists() else STATIC_DIR / "index.html")
+
+    @app.get("/app", include_in_schema=False)
+    @app.get("/entrar", include_in_schema=False)
+    @app.get("/cadastro", include_in_schema=False)
+    @app.get("/admin", include_in_schema=False)
+    def serve_app() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/api/plans")
+    def api_plans() -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        return {
+            "planos": [
+                {
+                    "tier": p.tier,
+                    "nome": p.nome,
+                    "preco_brl": p.preco_brl,
+                    "limite_diario": p.limite_diario,
+                    "limite_mensal": p.limite_mensal,
+                    "descricao": p.descricao,
+                }
+                for p in PLANOS.values()
+            ],
+            "google_oauth_enabled": bool(settings.google_client_id.strip()),
+            "google_client_id": settings.google_client_id.strip(),
+            "asaas_enabled": bool(settings.asaas_api_key.strip()),
+            "require_auth": effective_require_auth,
+        }
+
+    @app.get("/api/graph/taxonomy")
+    def api_graph_taxonomy() -> dict[str, Any]:
+        return get_taxonomy_payload()
+
+    # === AUTENTICAÇÃO MULTI-USUÁRIO (E-MAIL/SENHA + GOOGLE OAUTH) ===
+
+    @app.post("/api/auth/register")
+    def auth_register(req: RegisterRequest, request: Request, response: Response) -> dict[str, Any]:
+        if "@" not in req.email or "." not in req.email.split("@")[-1]:
+            raise HTTPException(status_code=400, detail="Informe um endereço de e-mail válido.")
+        if saas_db.get_user_by_email(req.email):
+            raise HTTPException(status_code=409, detail="Já existe uma conta cadastrada com este e-mail.")
+        user = saas_db.create_user(
+            email=req.email,
+            nome=req.nome,
+            password_hash=hash_password(req.password),
+            plan_tier="free",
+        )
+        return _issue_session_response(response, user, request)
+
+    @app.post("/api/auth/login")
+    def auth_login(req: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+        user = saas_db.get_user_by_email(req.email)
+        if not user or not verify_password(req.password, user.get("password_hash")):
+            raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
+        if not user.get("is_active"):
+            raise HTTPException(status_code=403, detail="Conta desativada pelo administrador.")
+        return _issue_session_response(response, user, request)
+
+    @app.post("/api/auth/google")
+    def auth_google(req: GoogleAuthRequest, request: Request, response: Response) -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        try:
+            ginfo = verify_google_id_token(req.credential, settings.google_client_id)
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail=f"Falha na autenticação Google: {exc}") from exc
+
+        user = saas_db.get_user_by_google_sub(ginfo["sub"])
+        if not user:
+            existing_by_email = saas_db.get_user_by_email(ginfo["email"])
+            if existing_by_email:
+                saas_db.link_google_sub(existing_by_email["id"], ginfo["sub"])
+                user = saas_db.get_user_by_id(existing_by_email["id"])
+            else:
+                user = saas_db.create_user(
+                    email=ginfo["email"],
+                    nome=ginfo["nome"],
+                    google_sub=ginfo["sub"],
+                    plan_tier="free",
+                )
+        if not user or not user.get("is_active"):
+            raise HTTPException(status_code=403, detail="Conta desativada pelo administrador.")
+        return _issue_session_response(response, user, request)
+
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request, response: Response) -> dict[str, Any]:
+        _, jti = _get_current_user(request)
+        if jti:
+            saas_db.revoke_session(jti)
+        response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+        return {"ok": True}
+
+    @app.get("/api/auth/me")
+    def auth_me(request: Request) -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        user, _ = _get_current_user(request)
+        if not user:
+            return {
+                "authenticated": False,
+                "require_auth": effective_require_auth,
+                "google_client_id": settings.google_client_id.strip(),
+                "asaas_enabled": bool(settings.asaas_api_key.strip()),
+                "user": None,
+                "quota": None,
+            }
+        return {
+            "authenticated": True,
+            "require_auth": effective_require_auth,
+            "google_client_id": settings.google_client_id.strip(),
+            "asaas_enabled": bool(settings.asaas_api_key.strip()),
+            "user": _public_user(user),
+            "quota": saas_db.get_quota_status(user),
+            "subscriptions": saas_db.get_user_subscriptions(user["id"]),
+        }
+
+    @app.get("/api/chats")
+    def api_user_chats(request: Request, limit: int = 20) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Faça login para ver seu histórico de consultas.")
+        return {"chats": saas_db.list_user_chats(user["id"], limit=max(1, min(limit, 50)))}
+
+    # === COBRANÇA ASAAS (PIX + CARTÃO + ASSINATURAS) ===
+
+    @app.post("/api/billing/checkout")
+    def billing_checkout(req: CheckoutRequest, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Faça login para assinar um plano.")
+        settings, _ = config_manager.load_settings()
+        if not settings.asaas_api_key.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Gateway Asaas ainda não configurado. Solicite ao administrador ou configure ASAAS_API_KEY no Painel Admin.",
+            )
+        try:
+            asaas = AsaasClient(api_key=settings.asaas_api_key, env=settings.asaas_env)
+            cust_id = asaas.ensure_customer(
+                nome=user["nome"],
+                email=user["email"],
+                cpf_cnpj=req.cpf_cnpj,
+                existing_customer_id=user.get("asaas_customer_id"),
+            )
+            if cust_id != user.get("asaas_customer_id"):
+                saas_db.set_asaas_customer_id(user["id"], cust_id)
+            sub = asaas.create_monthly_subscription(
+                customer_id=cust_id,
+                plan_tier=req.plan_tier,
+                user_id=user["id"],
+                billing_type=req.billing_type,
+            )
+            saas_db.create_or_update_subscription(
+                user_id=user["id"],
+                external_id=sub["subscription_id"],
+                plan_tier=req.plan_tier,
+                status="pending",
+                invoice_url=sub["invoice_url"],
+            )
+            return sub
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Erro ao gerar assinatura no Asaas: {exc}") from exc
+
+    @app.post("/api/webhooks/asaas")
+    async def asaas_webhook(request: Request) -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        expected_token = settings.asaas_webhook_token.strip()
+        if expected_token:
+            received = (request.headers.get("asaas-access-token") or "").strip()
+            if received != expected_token:
+                raise HTTPException(status_code=401, detail="Token de webhook Asaas inválido.")
+
+        payload = await request.json()
+        event = str(payload.get("event") or "").upper()
+        payment = payload.get("payment") or {}
+        subscription = payload.get("subscription") or {}
+
+        ext_sub_id = str(payment.get("subscription") or subscription.get("id") or "")
+        ext_ref = str(payment.get("externalReference") or subscription.get("externalReference") or "")
+
+        user_id: str | None = None
+        plan_tier: str | None = None
+        if ext_ref.startswith("vm:"):
+            parts = ext_ref.split(":")
+            if len(parts) >= 3:
+                user_id, plan_tier = parts[1], parts[2]
+
+        if not user_id and ext_sub_id:
+            existing = saas_db.find_subscription_by_external_id(ext_sub_id)
+            if existing:
+                user_id = existing["user_id"]
+                plan_tier = existing["plan_tier"]
+
+        if not user_id or not plan_tier:
+            return {"ok": True, "ignored": True, "event": event}
+
+        if event in {"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"}:
+            saas_db.create_or_update_subscription(
+                user_id=user_id,
+                external_id=ext_sub_id or ext_ref,
+                plan_tier=plan_tier,
+                status="active",
+                invoice_url=str(payment.get("invoiceUrl") or ""),
+            )
+            return {"ok": True, "activated_plan": plan_tier, "user_id": user_id}
+
+        if event in {"PAYMENT_OVERDUE", "SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"}:
+            saas_db.create_or_update_subscription(
+                user_id=user_id,
+                external_id=ext_sub_id or ext_ref,
+                plan_tier=plan_tier,
+                status="canceled" if "DELETED" in event or "INACTIVATED" in event else "overdue",
+            )
+            return {"ok": True, "downgraded_to": "free", "user_id": user_id}
+
+        return {"ok": True, "event": event}
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -387,6 +739,8 @@ def create_app(
             "id": urn,
             "label": f"{center['norma_codigo']} {center['rotulo']}",
             "group": "center",
+            "category": resolve_category(center["norma_codigo"]),
+            "norma_codigo": center["norma_codigo"],
             "status": center["status"],
             "snippet": center["texto_integral"][:220],
         }
@@ -399,6 +753,8 @@ def create_app(
                     "id": pid,
                     "label": p["rotulo"],
                     "group": "parent",
+                    "category": resolve_category(center["norma_codigo"]),
+                    "norma_codigo": center["norma_codigo"],
                     "status": "VIGENTE",
                     "snippet": p["texto"][:200],
                 },
@@ -407,17 +763,24 @@ def create_app(
 
         for r in ctx.get("remissoes", []):
             rid = r["destino_urn"]
+            base_r = rid.split("!")[0]
+            spec_r = _NORMAS_BY_URN.get(base_r)
+            rcod = spec_r.codigo if spec_r else ""
             nodes.setdefault(
                 rid,
                 {
                     "id": rid,
                     "label": r["rotulo"],
                     "group": "norma" if "!" not in rid else "remissao",
+                    "category": resolve_category(rcod),
+                    "norma_codigo": rcod,
                     "status": r.get("status", "VIGENTE"),
                     "snippet": r.get("texto", "")[:200],
                 },
             )
-            edges.append({"source": urn, "target": rid, "label": "REMITE_A"})
+            edges.append(
+                {"source": urn, "target": rid, "label": "REMITE_A" if "!" in rid else "CITA"}
+            )
 
         for s in ctx.get("sumulas", []):
             sid = s["id_sumula"]
@@ -427,13 +790,20 @@ def create_app(
                     "id": sid,
                     "label": sid,
                     "group": "sumula",
+                    "category": "sumula",
+                    "norma_codigo": s.get("tribunal", "STF"),
                     "status": s.get("status", "ATIVA"),
                     "snippet": s.get("enunciado", "")[:220],
                 },
             )
             edges.append({"source": sid, "target": urn, "label": "INTERPRETA"})
 
-        return {"edicao": resolved, "nodes": list(nodes.values()), "edges": edges}
+        return {
+            "edicao": resolved,
+            "nodes": list(nodes.values()),
+            "edges": edges,
+            "taxonomy": get_taxonomy_payload(),
+        }
 
     @app.post("/api/diff")
     def api_diff(req: DiffRequest) -> dict[str, Any]:
@@ -448,13 +818,33 @@ def create_app(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @app.post("/api/ask")
-    def api_ask(req: AskRequest) -> dict[str, Any]:
+    def api_ask(req: AskRequest, request: Request) -> dict[str, Any]:
         settings, _ = config_manager.load_settings()
+        user, _ = _get_current_user(request)
+        if effective_require_auth and not user:
+            raise HTTPException(
+                status_code=401,
+                detail="Crie sua conta gratuita (2 consultas/dia) ou faça login para consultar o Agente GraphRAG.",
+            )
         if not settings.gemini_api_key.strip():
             raise HTTPException(
                 status_code=400,
                 detail="GEMINI_API_KEY não configurada. Acesse o Painel Administrativo para cadastrá-la.",
             )
+
+        quota_info: dict[str, Any] | None = None
+        if user:
+            quota_preview = saas_db.get_quota_status(user)
+            if not quota_preview["allowed"]:
+                raise HTTPException(
+                    status_code=402,
+                    detail={
+                        "message": quota_preview["reason"],
+                        "upgrade_required": True,
+                        "quota": quota_preview,
+                    },
+                )
+
         try:
             store, _ = state.get_store()
             embedder = state.get_embedder(allow_local_fallback=True)
@@ -466,11 +856,33 @@ def create_app(
                 model=settings.gemini_model,
             )
             resp = agent.ask(req.pergunta, edicao=req.edicao)
-            return resp.model_dump()
+            payload = resp.model_dump()
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Erro no agente Gemini: {exc}") from exc
 
+        if user:
+            quota_info = saas_db.check_and_record_ask(user, req.edicao, req.pergunta)
+            saas_db.save_chat_entry(user["id"], req.edicao, req.pergunta, payload)
+            payload["quota"] = quota_info
+        return payload
+
     # === Painel Administrativo ===
+
+    @app.get("/api/admin/users")
+    def admin_list_users() -> dict[str, Any]:
+        return {"users": saas_db.list_users_with_usage()}
+
+    @app.patch("/api/admin/users/{user_id}")
+    def admin_update_user(user_id: str, req: AdminUserUpdateRequest) -> dict[str, Any]:
+        updated = saas_db.update_user_admin(
+            user_id,
+            plan_tier=req.plan_tier,
+            role=req.role,
+            is_active=req.is_active,
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+        return {"user": _public_user(updated), "quota": saas_db.get_quota_status(updated)}
 
     @app.get("/api/admin/config", response_model=AdminConfigPublic)
     def admin_get_config() -> AdminConfigPublic:

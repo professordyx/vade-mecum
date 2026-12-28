@@ -1,0 +1,151 @@
+/* ==========================================================================
+   Vade Mecum Pro — Design System Diocélio Goulart (Tema Claro & Tema Escuro)
+   Paleta extraída do manual visual: Navy #24405B + Teal #2F6F65 + Mint #8CC6BD
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --bg-page: #f7f9fb;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #eef3f7;
+  --bg-hero: #172b40;
+  --bg-hero-2: #20364d;
+  --bg-footer: #131b26;
+  --bg-code: #f0f4f8;
+
+  --brand-navy: #24405b;
+  --brand-navy-strong: #1a3046;
+  --brand-teal: #2f6f65;
+  --brand-teal-hover: #245951;
+  --brand-teal-soft: #eaf3f1;
+  --brand-mint: #8cc6bd;
+  --grad-brand: linear-gradient(135deg, #2f6f65 0%, #24405b 100%);
+
+  --text-primary: #223c57;
+  --text-body: #4a5a6d;
+  --text-muted: #64748b;
+  --text-on-dark: #f1f5f9;
+  --text-on-dark-muted: #b6c5d6;
+
+  --border: #dce4ec;
+  --border-strong: #c3d0de;
+  --shadow-sm: 0 2px 10px rgba(23, 43, 64, 0.05);
+  --shadow-md: 0 10px 30px rgba(23, 43, 64, 0.09);
+
+  --ok: #1f7a5a;
+  --ok-soft: rgba(31, 122, 90, 0.12);
+  --warn: #b7791f;
+  --warn-soft: rgba(183, 121, 31, 0.14);
+  --err: #c53030;
+  --err-soft: rgba(197, 48, 48, 0.12);
+
+  /* Categorias Cromáticas do Grafo (Tema Claro) */
+  --cat-constitucional: #24405b;
+  --cat-tributario: #2f6f65;
+  --cat-reforma: #0d9488;
+  --cat-civil: #3b5ccc;
+  --cat-penal: #b8423e;
+  --cat-social: #b7791f;
+  --cat-sumula: #6d4aa8;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+}
+
+[data-theme="dark"] {
+  --bg-page: #0f1622;
+  --bg-surface: #162030;
+  --bg-surface-alt: #1d2b40;
+  --bg-hero: #0b121d;
+  --bg-hero-2: #152336;
+  --bg-footer: #090e17;
+  --bg-code: #0b111c;
+
+  --brand-navy: #e6eef6;
+  --brand-navy-strong: #24405b;
+  --brand-teal: #46a092;
+  --brand-teal-hover: #5bb8a9;
+  --brand-teal-soft: rgba(70, 160, 146, 0.16);
+  --brand-mint: #8cc6bd;
+  --grad-brand: linear-gradient(135deg, #357e73 0%, #1d3550 100%);
+
+  --text-primary: #e8eff7;
+  --text-body: #bac7d8;
+  --text-muted: #8799b2;
+  --text-on-dark: #f1f5f9;
+  --text-on-dark-muted: #a9bbd0;
+
+  --border: #26364e;
+  --border-strong: #354a69;
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.16);
+  --err: #f87171;
+  --err-soft: rgba(248, 113, 113, 0.16);
+
+  /* Categorias Cromáticas do Grafo (Tema Escuro — contraste AA+) */
+  --cat-constitucional: #60a5fa;
+  --cat-tributario: #34d399;
+  --cat-reforma: #2dd4bf;
+  --cat-civil: #818cf8;
+  --cat-penal: #f87171;
+  --cat-social: #fbbf24;
+  --cat-sumula: #c084fc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--brand-teal);
+  color: var(--brand-teal);
+}
+
+.theme-toggle.on-dark {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f1f5f9;
+}
+
+.theme-toggle.on-dark:hover {
+  border-color: var(--brand-mint);
+  color: var(--brand-mint);
+}

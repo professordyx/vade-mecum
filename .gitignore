@@ -20,3 +20,8 @@ build/
 .DS_Store
 *.log
 *.tmp
+
+# Banco SQLite de usuários (NUNCA versionar dados de usuários!)
+data/*.db
+data/*.db-wal
+data/*.db-shm

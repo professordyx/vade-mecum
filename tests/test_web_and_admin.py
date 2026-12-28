@@ -25,13 +25,19 @@ def _make_client(tmp_path: Path) -> tuple[TestClient, Path]:
 def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     client, env_file = _make_client(tmp_path)
 
-    # 1. Serve HTML da interface web (com caminhos relativos para funcionar em /vade-mecum/)
-    res_home = client.get("/")
+    # 1. Serve Landing Page em / e App Workspace em /app (Design System + tema claro/escuro)
+    res_landing = client.get("/")
+    assert res_landing.status_code == 200
+    assert "Vade Mecum Pro" in res_landing.text
+    assert 'href="static/landing.css?v=3"' in res_landing.text
+
+    res_home = client.get("/app")
     assert res_home.status_code == 200
-    assert "Vade Mecum" in res_home.text
+    assert "Vade Mecum Pro" in res_home.text
     assert "Painel Admin" in res_home.text
-    assert 'href="static/styles.css?v=2"' in res_home.text
-    assert 'src="static/app.js?v=2"' in res_home.text
+    assert 'href="static/theme.css?v=3"' in res_home.text
+    assert 'href="static/styles.css?v=3"' in res_home.text
+    assert 'src="static/app.js?v=3"' in res_home.text
 
     # 2. Salva GEMINI_API_KEY via Painel Administrativo e valida mascaramento
     secret_key = "AIzaSyTestSecretKey1234567890wXYZ"

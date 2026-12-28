@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     default_edition: str = Field(default="live")
     http_timeout_seconds: float = Field(default=30.0)
     root_path: str = Field(default="", description="Subcaminho de proxy reverso, ex.: /vade-mecum")
+    public_base_url: str = Field(default="https://vade-mecum.pro")
+
+    # SaaS Auth & Pagamentos (Asaas + Google OAuth)
+    jwt_secret: str = Field(default="vade-mecum-dev-secret-troque-em-producao")
+    google_client_id: str = Field(default="")
+    asaas_api_key: str = Field(default="")
+    asaas_env: str = Field(default="sandbox")
+    asaas_webhook_token: str = Field(default="")
+    require_auth: bool = Field(default=True)
 
 
 def get_settings() -> Settings:
