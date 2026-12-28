@@ -640,6 +640,23 @@
   color: #ffffff;
 }
 
+.lp-rodape-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-rodape a {
+  color: var(--brand-mint);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lp-rodape a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
 @media (max-width: 960px) {
   .demo-cols,
   .split-grid,

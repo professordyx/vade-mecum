@@ -29,15 +29,19 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     res_landing = client.get("/")
     assert res_landing.status_code == 200
     assert "Vade Mecum Pro" in res_landing.text
-    assert 'href="static/landing.css?v=3"' in res_landing.text
+    assert 'href="static/landing.css?v=5"' in res_landing.text
+    assert "Diocélio Dornela Goulart" in res_landing.text
+    assert "https://dioceliogoulart.com.br" in res_landing.text
 
     res_home = client.get("/app")
     assert res_home.status_code == 200
     assert "Vade Mecum Pro" in res_home.text
     assert "Painel Admin" in res_home.text
-    assert 'href="static/theme.css?v=4"' in res_home.text
-    assert 'href="static/styles.css?v=4"' in res_home.text
-    assert 'src="static/app.js?v=4"' in res_home.text
+    assert 'href="static/theme.css?v=5"' in res_home.text
+    assert 'href="static/styles.css?v=5"' in res_home.text
+    assert 'src="static/app.js?v=5"' in res_home.text
+    assert "Diocélio Dornela Goulart" in res_home.text
+    assert "https://dioceliogoulart.com.br" in res_home.text
 
     # 2. Salva GEMINI_API_KEY via Painel Administrativo e valida mascaramento
     secret_key = "AIzaSyTestSecretKey1234567890wXYZ"
