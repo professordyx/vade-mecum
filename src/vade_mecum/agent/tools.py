@@ -183,9 +183,15 @@ class LegalAgentToolkit:
                 base_dst = dst.split("!")[0]
                 spec_dst = _NORMAS_BY_URN.get(base_dst)
                 dst_code = spec_dst.codigo if spec_dst else ""
+                raw_lbl = rel["target_label"]
+                pretty_lbl = (
+                    f"{dst_code} {raw_lbl}"
+                    if dst_code and not raw_lbl.upper().startswith(dst_code.upper())
+                    else raw_lbl
+                )
                 nodes[dst] = {
                     "id": dst,
-                    "label": rel["target_label"],
+                    "label": pretty_lbl,
                     "group": tgroup,
                     "category": resolve_category(dst_code, is_sumula=(tgroup == "sumula")),
                     "norma_codigo": dst_code,

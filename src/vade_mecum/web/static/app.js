@@ -554,15 +554,192 @@ function renderSourcesSection(fontes) {
   return `<div class="agent-section"><div class="agent-section-title">📚 Fontes Oficiais e Links Diretos</div><div class="sources-grid">${cards}</div></div>`;
 }
 
+/* === MOTOR SVG DIRECIONADO (BORDAS EXATAS + SETINHAS + CURVAS BÉZIER + CORES POR CATEGORIA) === */
+function buildDirectedGraphSvgMarkup({
+  nodes,
+  edges,
+  width,
+  height,
+  markerPrefix,
+  interactiveClick = true,
+}) {
+  if (!nodes.length) {
+    return `<text x="${width / 2}" y="${height / 2}" fill="#64748b" text-anchor="middle">Nenhum nó visível com os filtros atuais.</text>`;
+  }
+
+  const textColor = state.theme === "dark" ? "#e8eff7" : "#1e293b";
+  const pillBg = state.theme === "dark" ? "#0f1622" : "#ffffff";
+  const cx = width / 2;
+  const cy = height / 2;
+
+  // Layout limpo: se há 1 centro, posiciona no centro + anel externo espaçado;
+  // se há vários nós (minigrafo multi-artigo), organiza em anel elíptico amplo sem sobrepor!
+  const pos = new Map();
+  const radiusMap = new Map();
+  const centers = nodes.filter((n) => n.group === "center");
+  const others = nodes.filter((n) => n.group !== "center");
+
+  nodes.forEach((n) => {
+    radiusMap.set(n.id, n.group === "center" ? 24 : 19);
+  });
+
+  if (centers.length === 1 && others.length > 0) {
+    pos.set(centers[0].id, { x: cx, y: cy });
+    const rx = Math.min(width * 0.36, 280);
+    const ry = Math.min(height * 0.36, 175);
+    others.forEach((n, idx) => {
+      const angle = (2 * Math.PI * idx) / others.length - Math.PI / 2;
+      pos.set(n.id, { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
+    });
+  } else {
+    // Distribui todos em elipse espaçada (centros em destaque na parte superior/esquerda, alvos opostos)
+    const ordered = [...centers, ...others];
+    const rx = Math.min(width * 0.39, 310);
+    const ry = Math.min(height * 0.35, 130);
+    ordered.forEach((n, idx) => {
+      const angle = (2 * Math.PI * idx) / Math.max(ordered.length, 1) - Math.PI / 2;
+      pos.set(n.id, { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
+    });
+  }
+
+  // Coleta cores únicas de arestas para criar <marker> de setinhas direcionais
+  const markerDefs = new Map();
+  edges.forEach((e) => {
+    const rs = getRelStyle(e.label);
+    const safeId = `${markerPrefix}-${e.label.replace(/[^a-zA-Z0-9]/g, "")}`;
+    if (!markerDefs.has(safeId)) {
+      markerDefs.set(
+        safeId,
+        `<marker id="${safeId}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9.5 5 L 0 8.5 z" fill="${rs.color}" />
+        </marker>`
+      );
+    }
+  });
+  const defsSvg = `<defs>${Array.from(markerDefs.values()).join("")}</defs>`;
+
+  // Desenha arestas saindo EXATAMENTE da borda do círculo origem até a borda do destino com curva suave + seta
+  const pairCounts = new Map();
+  const edgePaths = [];
+  const edgeLabels = [];
+
+  edges
+    .filter((e) => pos.has(e.source) && pos.has(e.target) && e.source !== e.target)
+    .forEach((e, idx) => {
+      const a = pos.get(e.source);
+      const b = pos.get(e.target);
+      const rA = radiusMap.get(e.source) || 20;
+      const rB = radiusMap.get(e.target) || 20;
+      const rs = getRelStyle(e.label);
+      const safeId = `${markerPrefix}-${e.label.replace(/[^a-zA-Z0-9]/g, "")}`;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      // Normal perpendicular para arco suave (evita cruzar sobre outros nós e desempata arestas duplas)
+      const pairKey = [e.source, e.target].sort().join("|");
+      const seen = pairCounts.get(pairKey) || 0;
+      pairCounts.set(pairKey, seen + 1);
+      const sign = seen % 2 === 0 ? 1 : -1;
+      const curveMag = Math.min(34, dist * 0.14) * (1 + seen * 0.65) * sign;
+
+      const midX = (a.x + b.x) / 2;
+      const midY = (a.y + b.y) / 2;
+      const ctrlX = midX - uy * curveMag;
+      const ctrlY = midY + ux * curveMag;
+
+      // Tangentes nas extremidades da curva quadrática para ancorar exatamente na borda dos círculos
+      const tStartDx = ctrlX - a.x;
+      const tStartDy = ctrlY - a.y;
+      const tStartLen = Math.hypot(tStartDx, tStartDy) || 1;
+      const startX = a.x + (tStartDx / tStartLen) * (rA + 2);
+      const startY = a.y + (tStartDy / tStartLen) * (rA + 2);
+
+      const tEndDx = b.x - ctrlX;
+      const tEndDy = b.y - ctrlY;
+      const tEndLen = Math.hypot(tEndDx, tEndDy) || 1;
+      const endX = b.x - (tEndDx / tEndLen) * (rB + 5);
+      const endY = b.y - (tEndDy / tEndLen) * (rB + 5);
+
+      // Ponto médio real na curva Bézier (t = 0.5) para posicionar o selo da relação
+      const lblX = 0.25 * startX + 0.5 * ctrlX + 0.25 * endX;
+      const lblY = 0.25 * startY + 0.5 * ctrlY + 0.25 * endY;
+
+      edgePaths.push(
+        `<path d="M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(
+          1
+        )} ${endX.toFixed(1)} ${endY.toFixed(1)}" fill="none" stroke="${rs.color}" stroke-width="${
+          rs.width
+        }" ${rs.dash ? `stroke-dasharray="${rs.dash}"` : ""} marker-end="url(#${safeId})" opacity="0.9" />`
+      );
+
+      const lblW = Math.max(54, e.label.length * 5.8 + 12);
+      edgeLabels.push(
+        `<g pointer-events="none" data-edge="${idx}">
+          <rect x="${(lblX - lblW / 2).toFixed(1)}" y="${(lblY - 8).toFixed(1)}" width="${lblW.toFixed(
+          1
+        )}" height="15" rx="4" fill="${pillBg}" stroke="${rs.color}" stroke-width="0.9" stroke-opacity="0.65" />
+          <text x="${lblX.toFixed(1)}" y="${(lblY + 2.5).toFixed(1)}" fill="${rs.color}" font-size="8" font-weight="700" text-anchor="middle">${esc(
+          e.label
+        )}</text>
+        </g>`
+      );
+    });
+
+  // Desenha nós coloridos por categoria com sigla dentro da forma e rótulo legível abaixo
+  const nodeSvg = nodes
+    .map((n) => {
+      const p = pos.get(n.id);
+      const r = radiusMap.get(n.id) || 20;
+      const color = getCatColor(n.category || "constitucional");
+      const isCenter = n.group === "center";
+      const isRev = n.status === "REVOGADO" || n.status === "VETADO";
+      const isSum = n.category === "sumula";
+      const canOpen = interactiveClick && n.id.includes("!");
+      const clickAttr = canOpen ? `onclick="openInGraph('${esc(n.id)}')"` : "";
+
+      const shortCode = (n.norma_codigo || n.label.split(/\s+/)[0] || "LEI").slice(0, 6).toUpperCase();
+      const fillColor = isCenter ? color : color;
+      const fillOp = isCenter ? "0.92" : state.theme === "dark" ? "0.28" : "0.18";
+      const innerTxtColor = isCenter ? "#ffffff" : color;
+
+      const shape = isSum
+        ? `<polygon points="${p.x},${p.y - r} ${p.x + r},${p.y} ${p.x},${p.y + r} ${p.x - r},${p.y}" fill="${fillColor}" fill-opacity="${fillOp}" stroke="${color}" stroke-width="2.4" />`
+        : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fillColor}" fill-opacity="${fillOp}" stroke="${
+            isRev ? "#dc2626" : color
+          }" stroke-width="${isCenter ? "2.8" : "2.2"}" ${isRev ? 'stroke-dasharray="4 3"' : ""} />`;
+
+      const outerHalo = isCenter
+        ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="${color}" stroke-opacity="0.32" stroke-width="1.5" />`
+        : "";
+
+      return `
+        <g class="g-node" data-id="${esc(n.id)}" style="cursor:${canOpen ? "pointer" : "default"}" ${clickAttr}>
+          <title>${esc(n.label)} [${esc(n.category || "")}] — ${esc(n.snippet || n.id)}</title>
+          ${outerHalo}
+          ${shape}
+          <text x="${p.x.toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" fill="${innerTxtColor}" font-size="${
+        isCenter ? "9.5" : "8.5"
+      }" font-weight="800" text-anchor="middle">${esc(shortCode)}</text>
+          <text x="${p.x.toFixed(1)}" y="${(p.y + r + 14).toFixed(1)}" fill="${textColor}" font-size="10.5" font-weight="700" text-anchor="middle">${esc(
+        n.label.slice(0, 24)
+      )}</text>
+        </g>`;
+    })
+    .join("");
+
+  return defsSvg + edgePaths.join("") + nodeSvg + edgeLabels.join("");
+}
+
 function renderInlineGraphSection(grafo) {
   const nodes = grafo?.nodes || [];
   const edges = grafo?.edges || [];
   const leiLinks = grafo?.conexoes_entre_leis || [];
   const resumo = grafo?.resumo_relacoes || [];
   if (!nodes.length && !leiLinks.length) return "";
-
-  const textColor = state.theme === "dark" ? "#e8eff7" : "#223c57";
-  const pillBg = state.theme === "dark" ? "#0f1622" : "#ffffff";
 
   const macroHtml = leiLinks.length
     ? `<div class="law-rel-strip">${leiLinks
@@ -575,67 +752,32 @@ function renderInlineGraphSection(grafo) {
         .join("")}</div>`
     : "";
 
-  const width = 680;
-  const height = 250;
-  const cx = width / 2;
-  const cy = height / 2;
-  const rx = 250;
-  const ry = 88;
-  const pos = new Map();
-  const centers = nodes.filter((n) => n.group === "center").slice(0, 4);
-  const others = nodes.filter((n) => !centers.includes(n)).slice(0, 10);
+  const centers = nodes.filter((n) => n.group === "center").slice(0, 5);
+  const others = nodes.filter((n) => !centers.includes(n)).slice(0, 7);
   const shownNodes = [...centers, ...others];
 
-  if (centers.length === 1) {
-    pos.set(centers[0].id, { x: cx, y: cy });
-  } else {
-    centers.forEach((n, i) => {
-      const span = Math.min(260, centers.length * 95);
-      pos.set(n.id, { x: cx - span / 2 + (span * i) / Math.max(centers.length - 1, 1), y: cy });
-    });
-  }
-  others.forEach((n, i) => {
-    const angle = (2 * Math.PI * i) / Math.max(others.length, 1) - Math.PI / 2;
-    pos.set(n.id, { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
+  // Legenda compacta apenas das categorias presentes neste minigrafo
+  const usedCats = Array.from(new Set(shownNodes.map((n) => n.category || "constitucional")));
+  const legendHtml = usedCats
+    .map((cid) => {
+      const found = state.taxonomy.categories.find((c) => c.id === cid);
+      const col = getCatColor(cid);
+      const lbl = found ? found.label : cid;
+      return `<span class="inline-leg-item"><i class="sw" style="background:${col}"></i>${esc(lbl)}</span>`;
+    })
+    .join("");
+
+  const width = 760;
+  const height = 340;
+  const markerPrefix = `mg${Math.random().toString(36).slice(2, 7)}`;
+  const svgMarkup = buildDirectedGraphSvgMarkup({
+    nodes: shownNodes,
+    edges,
+    width,
+    height,
+    markerPrefix,
+    interactiveClick: true,
   });
-
-  const edgeSvg = edges
-    .filter((e) => pos.has(e.source) && pos.has(e.target))
-    .map((e) => {
-      const a = pos.get(e.source);
-      const b = pos.get(e.target);
-      const rs = getRelStyle(e.label);
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
-      return `
-        <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${rs.color}" stroke-width="${rs.width}" ${
-        rs.dash ? `stroke-dasharray="${rs.dash}"` : ""
-      } />
-        <rect x="${mx - 32}" y="${my - 8}" width="64" height="15" rx="4" fill="${pillBg}" stroke="${rs.color}" stroke-opacity="0.4" />
-        <text x="${mx}" y="${my + 3}" fill="${rs.color}" font-size="8.5" font-weight="700" text-anchor="middle">${esc(e.label)}</text>`;
-    })
-    .join("");
-
-  const nodeSvg = shownNodes
-    .map((n) => {
-      const p = pos.get(n.id);
-      const color = getCatColor(n.category || "constitucional");
-      const r = n.group === "center" ? 19 : 14;
-      const canOpen = n.id.includes("!");
-      const clickAttr = canOpen ? `onclick="openInGraph('${esc(n.id)}')"` : "";
-      const isRev = n.status === "REVOGADO" || n.status === "VETADO";
-      return `
-        <g style="cursor:${canOpen ? "pointer" : "default"}" ${clickAttr}>
-          <title>${esc(n.label)} [${esc(n.category || "")}] — ${esc(n.snippet || n.id)}</title>
-          <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${color}" fill-opacity="0.22" stroke="${
-        isRev ? "#dc2626" : color
-      }" stroke-width="2.2" ${isRev ? 'stroke-dasharray="4 2"' : ""} />
-          <text x="${p.x}" y="${p.y + r + 13}" fill="${textColor}" font-size="10" font-weight="700" text-anchor="middle">${esc(
-        n.label.slice(0, 22)
-      )}</text>
-        </g>`;
-    })
-    .join("");
 
   const listHtml = resumo.length
     ? `<ul class="rel-list">${resumo
@@ -648,7 +790,8 @@ function renderInlineGraphSection(grafo) {
     <div class="agent-section">
       <div class="agent-section-title">🕸️ Perspectiva do Grafo de Conhecimento (Categorias &amp; Relações entre Leis)</div>
       ${macroHtml}
-      ${shownNodes.length > 1 ? `<svg class="inline-graph-svg" viewBox="0 0 ${width} ${height}">${edgeSvg}${nodeSvg}</svg>` : ""}
+      ${legendHtml ? `<div class="inline-legend">${legendHtml}</div>` : ""}
+      ${shownNodes.length > 1 ? `<svg class="inline-graph-svg" viewBox="0 0 ${width} ${height}">${svgMarkup}</svg>` : ""}
       ${listHtml}
     </div>`;
 }
@@ -843,69 +986,18 @@ function renderSvgGraph(nodes, edges) {
       (!state.activeRelations.size || state.activeRelations.has(e.label))
   );
 
-  const cx = 410;
-  const cy = 250;
-  const radius = 178;
-  const pos = new Map();
-  const centerNode = filteredNodes.find((n) => n.group === "center") || filteredNodes[0];
-  if (!centerNode) {
-    svg.innerHTML = '<text x="410" y="250" fill="#64748b" text-anchor="middle">Nenhum nó visível com os filtros atuais.</text>';
-    return;
-  }
-
-  const others = filteredNodes.filter((n) => n.id !== centerNode.id);
-  pos.set(centerNode.id, { x: cx, y: cy });
-  others.forEach((n, idx) => {
-    const angle = (2 * Math.PI * idx) / Math.max(others.length, 1) - Math.PI / 2;
-    pos.set(n.id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+  svg.innerHTML = buildDirectedGraphSvgMarkup({
+    nodes: filteredNodes,
+    edges: filteredEdges,
+    width: 820,
+    height: 500,
+    markerPrefix: "exp",
+    interactiveClick: false,
   });
 
-  const textColor = state.theme === "dark" ? "#e8eff7" : "#223c57";
-  const pillBg = state.theme === "dark" ? "#162030" : "#ffffff";
-
-  const edgeSvg = filteredEdges
-    .map((e) => {
-      const a = pos.get(e.source);
-      const b = pos.get(e.target);
-      const rs = getRelStyle(e.label);
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
-      return `
-        <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${rs.color}" stroke-width="${rs.width}" ${
-        rs.dash ? `stroke-dasharray="${rs.dash}"` : ""
-      } />
-        <rect x="${mx - 36}" y="${my - 9}" width="72" height="17" rx="4" fill="${pillBg}" stroke="${rs.color}" stroke-opacity="0.45" />
-        <text x="${mx}" y="${my + 3}" fill="${rs.color}" font-size="9" font-weight="700" text-anchor="middle">${esc(e.label)}</text>`;
-    })
-    .join("");
-
-  const nodeSvg = filteredNodes
-    .map((n) => {
-      const p = pos.get(n.id);
-      const color = getCatColor(n.category || "constitucional");
-      const r = n.group === "center" ? 28 : 20;
-      const isRev = n.status === "REVOGADO" || n.status === "VETADO";
-      const isSum = n.category === "sumula";
-      const shape = isSum
-        ? `<polygon points="${p.x},${p.y - r} ${p.x + r},${p.y} ${p.x},${p.y + r} ${p.x - r},${p.y}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2.5" />`
-        : `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${color}" fill-opacity="${
-            n.group === "center" ? "0.3" : "0.18"
-          }" stroke="${isRev ? "#dc2626" : color}" stroke-width="${n.group === "center" ? "3" : "2.2"}" ${
-            isRev ? 'stroke-dasharray="4 3"' : ""
-          } />`;
-      return `
-        <g class="g-node" data-id="${esc(n.id)}" style="cursor:pointer">
-          ${shape}
-          <text x="${p.x}" y="${p.y + r + 15}" fill="${textColor}" font-size="11" font-weight="700" text-anchor="middle">${esc(
-        n.label.slice(0, 26)
-      )}</text>
-        </g>`;
-    })
-    .join("");
-
-  svg.innerHTML = edgeSvg + nodeSvg;
   const byId = new Map(filteredNodes.map((n) => [n.id, n]));
   $$("#graph-svg .g-node").forEach((g) => {
+    g.style.cursor = "pointer";
     g.addEventListener("click", () => {
       const node = byId.get(g.dataset.id);
       if (node) renderInspector(node);
