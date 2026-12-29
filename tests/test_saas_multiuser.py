@@ -176,3 +176,28 @@ def test_multiuser_auth_role_guard_and_asaas_webhook(tmp_path: Path):
     )
     assert r_cancel.status_code == 200
     assert client.get("/api/auth/me").json()["user"]["plan_tier"] == "free"
+
+
+def test_admin_guard_enforced_even_with_root_path(tmp_path: Path, monkeypatch):
+    """Regressão: /api/admin/* deve exigir admin exclusivo mesmo quando ROOT_PATH está preenchido."""
+    monkeypatch.setenv("ROOT_PATH", "/vade-mecum")
+    env_file = tmp_path / ".env"
+    env_file.write_text("JWT_SECRET=segredo_root_path_123456\n", encoding="utf-8")
+    app = create_app(
+        env_path=env_file,
+        store_override=InMemoryGraphStore(),
+        embedder_override=LocalHashEmbedder(output_dimensionality=128),
+        db_path_override=tmp_path / "saas_rp.db",
+        require_auth=True,
+    )
+    client = TestClient(app)
+    assert client.get("/api/admin/config").status_code == 401
+    assert client.get("/api/admin/users").status_code == 401
+
+    r_usr = client.post(
+        "/api/auth/register",
+        json={"nome": "Comum", "email": "comum@exemplo.com", "password": "senha123"},
+    )
+    assert r_usr.status_code == 200
+    assert client.get("/api/admin/config").status_code == 403
+    assert client.get("/api/admin/users").status_code == 403

@@ -422,7 +422,20 @@ def create_app(
 
     @app.middleware("http")
     async def admin_role_guard(request: Request, call_next: Any) -> Any:
-        if effective_require_auth and request.url.path.startswith("/api/admin"):
+        raw_path = str(request.scope.get("path") or request.url.path or "")
+        root_prefix = (initial_settings.root_path or "").rstrip("/")
+        is_admin_path = (
+            raw_path == "/api/admin"
+            or raw_path.startswith("/api/admin/")
+            or (
+                bool(root_prefix)
+                and (
+                    raw_path == f"{root_prefix}/api/admin"
+                    or raw_path.startswith(f"{root_prefix}/api/admin/")
+                )
+            )
+        )
+        if effective_require_auth and is_admin_path:
             user, _ = _get_current_user(request)
             if not user:
                 return JSONResponse(
