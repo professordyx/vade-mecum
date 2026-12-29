@@ -45,7 +45,9 @@ from vade_mecum.web.admin_config import (
     AdminConfigUpdate,
     RuntimeConfigManager,
 )
+from vade_mecum.web.help_assistant import HelpRateLimiter, ManualHelpAssistant
 from vade_mecum.web.jobs import IngestJobManager
+from vade_mecum.web.manual_data import get_manual_chapters
 
 STATIC_DIR = Path(__file__).parent / "static"
 SESSION_COOKIE_NAME = "vm_session"
@@ -136,6 +138,16 @@ class AdminUserUpdateRequest(BaseModel):
     plan_tier: Literal["free", "pro", "premium"] | None = None
     role: Literal["user", "admin"] | None = None
     is_active: bool | None = None
+
+
+class HelpHistoryTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=1500)
+
+
+class HelpAskRequest(BaseModel):
+    pergunta: str = Field(..., min_length=2, max_length=600)
+    historico: list[HelpHistoryTurn] = Field(default_factory=list, max_length=10)
 
 
 class AppStateContainer:
@@ -333,6 +345,7 @@ def create_app(
     )
 
     job_manager = IngestJobManager()
+    help_rate_limiter = HelpRateLimiter(max_requests=20, window_seconds=3600)
     state = AppStateContainer(
         config_manager=config_manager,
         store_override=store_override,
@@ -495,6 +508,47 @@ def create_app(
     @app.get("/api/graph/taxonomy")
     def api_graph_taxonomy() -> dict[str, Any]:
         return get_taxonomy_payload()
+
+    # === MANUAL OFICIAL & ASSISTENTE DE AJUDA (GEMINI API) ===
+
+    @app.get("/api/manual")
+    def api_manual(request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        include_admin = _is_exclusive_admin(user) or (not effective_require_auth)
+        chapters = get_manual_chapters(is_admin=include_admin)
+        return {
+            "total": len(chapters),
+            "includes_admin_guide": include_admin,
+            "chapters": chapters,
+        }
+
+    @app.post("/api/help/ask")
+    def api_help_ask(req: HelpAskRequest, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        include_admin = _is_exclusive_admin(user) or (not effective_require_auth)
+
+        fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        client_ip = fwd or (request.client.host if request.client else "local")
+        rate_key = f"u:{user['id']}" if user else f"ip:{client_ip}"
+        allowed, remaining = help_rate_limiter.check_and_record(rate_key)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Limite de perguntas ao Assistente do Manual atingido nesta hora. Consulte a aba Manual de Uso ou aguarde alguns minutos.",
+            )
+
+        settings, _ = config_manager.load_settings()
+        assistant = ManualHelpAssistant(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+        )
+        result = assistant.answer(
+            req.pergunta,
+            history=[t.model_dump() for t in req.historico],
+            is_admin=include_admin,
+        )
+        result["rate_remaining"] = remaining
+        return result
 
     # === AUTENTICAÇÃO MULTI-USUÁRIO (E-MAIL/SENHA + GOOGLE OAUTH) ===
 

@@ -26,6 +26,8 @@ const state = {
   searchHistory: [],
   activeSearchId: null,
   renderedResults: new Map(),
+  manualChapters: [],
+  activeManualId: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -96,6 +98,7 @@ function switchTab(tabId) {
   if (tabId === "chat" && state.user) loadChatHistory($("#chat-history-filter")?.value || "");
   if (tabId === "search" && state.user) loadSearchHistory($("#search-history-filter")?.value || "");
   if (tabId === "account" && state.user) loadUserChats();
+  if (tabId === "manual" && !state.manualChapters.length) loadManual();
   if (tabId === "admin" && isExclusiveAdmin()) {
     loadAdminConfig();
     loadAdminUsers();
@@ -260,6 +263,7 @@ async function refreshAuth() {
       loadChatHistory();
       loadSearchHistory();
     }
+    loadManual();
   } catch {
     state.user = null;
     renderAuthState();
@@ -538,6 +542,8 @@ function renderMarkdown(text) {
   flushTable(); closeLists(); closeQuote();
   return out.join("");
 }
+
+window.renderMarkdown = renderMarkdown;
 
 function renderSourcesSection(fontes) {
   if (!fontes || !fontes.length) return "";
@@ -1840,7 +1846,99 @@ async function loadUserChats() {
 
 $("#btn-refresh-chats")?.addEventListener("click", loadUserChats);
 
-/* === TAB 6: PAINEL ADMINISTRATIVO === */
+/* === TAB 6: MANUAL DE USO DETALHADO === */
+async function loadManual(targetChapterId = null) {
+  try {
+    const data = await api("/api/manual");
+    state.manualChapters = data.chapters || [];
+    if (targetChapterId && state.manualChapters.some((c) => c.id === targetChapterId)) {
+      state.activeManualId = targetChapterId;
+    } else if (!state.activeManualId || !state.manualChapters.some((c) => c.id === state.activeManualId)) {
+      state.activeManualId = state.manualChapters[0]?.id || null;
+    }
+    renderManualToc($("#manual-search")?.value || "");
+    if (state.activeManualId) renderManualChapter(state.activeManualId);
+  } catch {
+    const box = $("#manual-content");
+    if (box) box.innerHTML = '<p class="muted">Não foi possível carregar o Manual de Uso.</p>';
+  }
+}
+
+function renderManualToc(filterText = "") {
+  const toc = $("#manual-toc");
+  if (!toc) return;
+  const q = filterText.trim().toLowerCase();
+  const filtered = state.manualChapters.filter((c) => {
+    if (!q) return true;
+    const hay = `${c.titulo} ${c.resumo} ${(c.palavras_chave || []).join(" ")} ${c.conteudo_markdown}`.toLowerCase();
+    return hay.includes(q);
+  });
+  if (!filtered.length) {
+    toc.innerHTML = '<p class="muted history-empty">Nenhum capítulo encontrado para essa busca. Pergunte ao Assistente IA abaixo!</p>';
+    return;
+  }
+  toc.innerHTML = filtered
+    .map((c) => {
+      const active = c.id === state.activeManualId ? "active" : "";
+      const admTag = c.admin_only ? ' <span class="badge ok" style="font-size:9.5px;padding:1px 5px;">Admin</span>' : "";
+      return `
+        <button type="button" class="manual-toc-item ${active}" onclick="openManualChapter('${esc(c.id)}')">
+          <span class="manual-toc-num">${c.numero}</span>
+          <span class="manual-toc-title">${esc(c.icone)} ${esc(c.titulo)}${admTag}</span>
+        </button>`;
+    })
+    .join("");
+}
+
+function renderManualChapter(chapterId) {
+  const box = $("#manual-content");
+  if (!box) return;
+  const idx = state.manualChapters.findIndex((c) => c.id === chapterId);
+  const ch = idx >= 0 ? state.manualChapters[idx] : state.manualChapters[0];
+  if (!ch) return;
+  state.activeManualId = ch.id;
+  renderManualToc($("#manual-search")?.value || "");
+
+  const prev = idx > 0 ? state.manualChapters[idx - 1] : null;
+  const next = idx >= 0 && idx < state.manualChapters.length - 1 ? state.manualChapters[idx + 1] : null;
+  const ctaBtn =
+    ch.tab_destino && ch.acao_label
+      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTabFromInline('${esc(ch.tab_destino)}')">${esc(ch.acao_label)} →</button>`
+      : "";
+
+  box.innerHTML = `
+    <div class="manual-article-head">
+      <div>
+        <div class="eyebrow">CAPÍTULO ${ch.numero}${ch.admin_only ? " • EXCLUSIVO ADMINISTRADOR" : ""}</div>
+        <h3>${esc(ch.icone)} ${esc(ch.titulo)}</h3>
+        <p class="muted">${esc(ch.resumo)}</p>
+      </div>
+      ${ctaBtn}
+    </div>
+    <div class="md-content">${renderMarkdown(ch.conteudo_markdown)}</div>
+    <div class="manual-nav-footer">
+      <div>${prev ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openManualChapter('${esc(prev.id)}')">← Cap. ${prev.numero}: ${esc(prev.titulo.slice(0, 26))}</button>` : ""}</div>
+      <div>${next ? `<button type="button" class="btn btn-primary btn-sm" onclick="openManualChapter('${esc(next.id)}')">Cap. ${next.numero}: ${esc(next.titulo.slice(0, 26))} →</button>` : ""}</div>
+    </div>`;
+}
+
+window.openManualChapter = async function openManualChapter(chapterId = "") {
+  switchTab("manual");
+  if (!state.manualChapters.length) {
+    await loadManual(chapterId || null);
+    return;
+  }
+  const target = chapterId && state.manualChapters.some((c) => c.id === chapterId)
+    ? chapterId
+    : state.manualChapters[0]?.id;
+  if (target) renderManualChapter(target);
+};
+
+$("#manual-search")?.addEventListener("input", (e) => {
+  renderManualToc(e.target.value);
+});
+
+/* === TAB 7: PAINEL ADMINISTRATIVO === */
 function setFeedback(el, text, ok = true) {
   el.classList.remove("hidden", "ok", "err");
   el.classList.add(ok ? "ok" : "err");
@@ -2195,16 +2293,25 @@ $("#admin-ingest-form").addEventListener("submit", async (e) => {
 
 /* === BOOTSTRAP === */
 (async function init() {
-  await Promise.all([loadTaxonomy(), loadCatalog(), refreshHealthAndEditions(), refreshAuth()]);
   const params = new URLSearchParams(window.location.search);
   const authParam = params.get("auth");
   const planParam = params.get("plan");
+  const tabParam = params.get("tab");
+  const chapterParam = params.get("chapter");
+
+  await Promise.all([loadTaxonomy(), loadCatalog(), refreshHealthAndEditions(), refreshAuth(), loadManual(chapterParam)]);
   if (window.location.pathname.endsWith("/entrar") || authParam === "login") {
     if (!state.user) window.openAuthModal("login");
   } else if (window.location.pathname.endsWith("/cadastro") || authParam === "register") {
     if (!state.user) window.openAuthModal("register");
   }
-  if (planParam && ["pro", "premium"].includes(planParam) && state.user) {
+  if (tabParam && ["chat", "search", "graph", "diff", "account", "manual"].includes(tabParam)) {
+    if (tabParam === "manual") {
+      await window.openManualChapter(chapterParam || "");
+    } else {
+      switchTab(tabParam);
+    }
+  } else if (planParam && ["pro", "premium"].includes(planParam) && state.user) {
     switchTab("account");
   }
   if (window.location.pathname.endsWith("/admin") && isExclusiveAdmin()) {

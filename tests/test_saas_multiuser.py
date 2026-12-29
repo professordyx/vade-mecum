@@ -201,3 +201,30 @@ def test_admin_guard_enforced_even_with_root_path(tmp_path: Path, monkeypatch):
     assert r_usr.status_code == 200
     assert client.get("/api/admin/config").status_code == 403
     assert client.get("/api/admin/users").status_code == 403
+
+    # Manual público oculta capítulo administrativo para usuários comuns
+    m_usr = client.get("/api/manual").json()
+    assert m_usr["includes_admin_guide"] is False
+    assert all(not c["admin_only"] for c in m_usr["chapters"])
+    assert m_usr["total"] == 8
+
+    # Assistente do Manual responde via fallback sem consumir cota jurídica
+    h_resp = client.post("/api/help/ask", json={"pergunta": "Como exportar resposta para PDF?"})
+    assert h_resp.status_code == 200
+    h_data = h_resp.json()
+    assert "PDF" in h_data["answer"]
+    assert h_data["capitulos_relacionados"][0]["id"] == "agente-graphrag"
+    assert h_data["tab_sugerida"] == "chat"
+    assert client.get("/api/auth/me").json()["quota"]["used"] == 0
+
+    # Administrador exclusivo recebe também o capítulo 9 (Guia Administrativo)
+    client.post("/api/auth/logout")
+    r_adm = client.post(
+        "/api/auth/register",
+        json={"nome": "Diocélio", "email": "diocelio@bluestars.com.br", "password": "senha123"},
+    )
+    assert r_adm.status_code == 200
+    m_adm = client.get("/api/manual").json()
+    assert m_adm["includes_admin_guide"] is True
+    assert m_adm["total"] == 9
+    assert any(c["id"] == "painel-admin" for c in m_adm["chapters"])

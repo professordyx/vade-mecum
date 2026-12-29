@@ -29,7 +29,9 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     res_landing = client.get("/")
     assert res_landing.status_code == 200
     assert "Vade Mecum Pro" in res_landing.text
-    assert 'href="static/landing.css?v=5"' in res_landing.text
+    assert 'href="static/landing.css?v=6"' in res_landing.text
+    assert 'href="static/help-widget.css?v=1"' in res_landing.text
+    assert 'src="static/help-widget.js?v=1"' in res_landing.text
     assert 'href="static/favicon.svg?v=1"' in res_landing.text
     assert "Diocélio Dornela Goulart" in res_landing.text
     assert "https://dioceliogoulart.com.br" in res_landing.text
@@ -41,10 +43,14 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     assert res_home.status_code == 200
     assert "Vade Mecum Pro" in res_home.text
     assert "Painel Admin" in res_home.text
+    assert 'data-tab="manual"' in res_home.text
+    assert 'id="tab-manual"' in res_home.text
     assert 'href="static/favicon.svg?v=1"' in res_home.text
-    assert 'href="static/theme.css?v=8"' in res_home.text
-    assert 'href="static/styles.css?v=8"' in res_home.text
-    assert 'src="static/app.js?v=8"' in res_home.text
+    assert 'href="static/theme.css?v=9"' in res_home.text
+    assert 'href="static/styles.css?v=9"' in res_home.text
+    assert 'href="static/help-widget.css?v=1"' in res_home.text
+    assert 'src="static/app.js?v=9"' in res_home.text
+    assert 'src="static/help-widget.js?v=1"' in res_home.text
     assert 'id="btn-sub-pro" data-sub-btn disabled' in res_home.text
     assert 'id="btn-sub-premium" data-sub-btn disabled' in res_home.text
     assert "Diocélio Dornela Goulart" in res_home.text

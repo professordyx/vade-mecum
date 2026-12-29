@@ -1,0 +1,311 @@
+/* === ASSISTENTE SUSPENSO DO MANUAL (DIREITA — COMPATÍVEL COM / E /APP + TEMA CLARO/ESCURO) === */
+
+.vm-help-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 940;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(140, 198, 189, 0.55);
+  background: linear-gradient(135deg, #1b3248 0%, #24405b 52%, #2f6f65 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(15, 22, 34, 0.32);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vm-help-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(15, 22, 34, 0.42);
+}
+
+.vm-help-fab-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(140, 198, 189, 0.24);
+  border: 1px solid rgba(140, 198, 189, 0.65);
+  color: #8cc6bd;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.vm-help-panel {
+  position: fixed;
+  right: 22px;
+  bottom: 78px;
+  z-index: 950;
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  height: 560px;
+  max-height: calc(100vh - 104px);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #172b40);
+  border: 1px solid var(--border, #d8e1eb);
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(15, 22, 34, 0.32);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: vmHelpSlideIn 0.18s ease-out;
+}
+
+.vm-help-panel.hidden {
+  display: none !important;
+}
+
+@keyframes vmHelpSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vm-help-head {
+  background: linear-gradient(135deg, #1b3248 0%, #24405b 55%, #2f6f65 100%);
+  color: #ffffff;
+  padding: 13px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.vm-help-head-title {
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-help-head-sub {
+  font-size: 11px;
+  color: rgba(230, 238, 246, 0.84);
+  margin-top: 2px;
+}
+
+.vm-help-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-help-head-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+}
+
+.vm-help-head-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.vm-help-quick {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border, #d8e1eb);
+  background: var(--bg-surface-alt, #f4f7fa);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vm-help-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d8e1eb);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #172b40);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.vm-help-chip:hover {
+  border-color: var(--brand-teal, #2f6f65);
+  color: var(--brand-teal, #2f6f65);
+}
+
+.vm-help-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-page, #f7f9fc);
+}
+
+.vm-help-msg {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 94%;
+  word-wrap: break-word;
+}
+
+.vm-help-msg.user {
+  align-self: flex-end;
+  background: var(--brand-teal, #2f6f65);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.vm-help-msg.assistant {
+  align-self: flex-start;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #172b40);
+  border: 1px solid var(--border, #d8e1eb);
+  border-bottom-left-radius: 4px;
+}
+
+.vm-help-msg.assistant p {
+  margin: 0 0 7px;
+}
+
+.vm-help-msg.assistant p:last-child {
+  margin-bottom: 0;
+}
+
+.vm-help-msg.assistant ul,
+.vm-help-msg.assistant ol {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.vm-help-msg.assistant li {
+  margin-bottom: 3px;
+}
+
+.vm-help-msg.assistant code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-page, #f1f5f9);
+}
+
+.vm-help-refs {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border, #d8e1eb);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.vm-help-ref-btn {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(47, 111, 101, 0.35);
+  background: var(--brand-teal-soft, rgba(47, 111, 101, 0.1));
+  color: var(--brand-teal, #2f6f65);
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+}
+
+.vm-help-ref-btn:hover {
+  opacity: 0.86;
+}
+
+.vm-help-ref-btn.go-tab {
+  background: var(--brand-teal, #2f6f65);
+  color: #ffffff;
+  border-color: var(--brand-teal, #2f6f65);
+}
+
+.vm-help-meta-note {
+  margin-top: 5px;
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+}
+
+.vm-help-form {
+  display: flex;
+  gap: 7px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border, #d8e1eb);
+  background: var(--bg-surface, #ffffff);
+}
+
+.vm-help-input {
+  flex: 1;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border, #d8e1eb);
+  background: var(--bg-page, #f7f9fc);
+  color: var(--text-primary, #172b40);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.vm-help-input:focus {
+  outline: none;
+  border-color: var(--brand-teal, #2f6f65);
+}
+
+.vm-help-send {
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: none;
+  background: var(--brand-teal, #2f6f65);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vm-help-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vm-help-footnote {
+  padding: 5px 12px 7px;
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-surface, #ffffff);
+  text-align: center;
+}
+
+@media (max-width: 540px) {
+  .vm-help-fab {
+    right: 14px;
+    bottom: 14px;
+    padding: 10px 14px;
+  }
+  .vm-help-panel {
+    right: 12px;
+    bottom: 68px;
+    width: calc(100vw - 24px);
+    height: min(520px, calc(100vh - 90px));
+  }
+}
