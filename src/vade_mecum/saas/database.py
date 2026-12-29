@@ -146,6 +146,21 @@ class SaaSDatabase:
                 CREATE INDEX IF NOT EXISTS idx_chats_user_created
                     ON saved_chats (user_id, created_at DESC);
 
+                CREATE TABLE IF NOT EXISTS saved_searches (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    query TEXT NOT NULL,
+                    edicao TEXT NOT NULL,
+                    norma_codigo TEXT,
+                    incluir_revogados INTEGER NOT NULL DEFAULT 0,
+                    total_hits INTEGER NOT NULL DEFAULT 0,
+                    resultado_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_searches_user_created
+                    ON saved_searches (user_id, created_at DESC);
+
                 CREATE TABLE IF NOT EXISTS user_sessions (
                     jti TEXT PRIMARY KEY,
                     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -182,6 +197,22 @@ class SaaSDatabase:
             ).fetchone()
             return dict(row) if row else None
 
+    def enforce_exclusive_admin(self, admin_email: str) -> None:
+        """Garante que apenas o e-mail administrador exclusivo possua role='admin'."""
+        target = admin_email.strip().lower()
+        if not target:
+            return
+        now = _utc_iso()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "UPDATE users SET role = 'user', updated_at = ? WHERE role = 'admin' AND lower(email) != ?",
+                (now, target),
+            )
+            conn.execute(
+                "UPDATE users SET role = 'admin', is_active = 1, updated_at = ? WHERE lower(email) = ?",
+                (now, target),
+            )
+
     def create_user(
         self,
         *,
@@ -191,20 +222,26 @@ class SaaSDatabase:
         google_sub: str | None = None,
         role: str | None = None,
         plan_tier: str = "free",
+        admin_email: str = "diocelio@bluestars.com.br",
     ) -> dict[str, Any]:
         now = _utc_iso()
         uid = uuid.uuid4().hex
+        norm_email = email.strip().lower()
+        exclusive_admin = admin_email.strip().lower()
         with self._lock, self._connect() as conn:
-            # Primeiro usuário cadastrado no sistema vira admin automaticamente se nenhum existir
-            if role is None:
-                c = conn.execute("SELECT COUNT(*) AS c FROM users WHERE role = 'admin'").fetchone()
-                role = "admin" if (c and int(c["c"]) == 0) else "user"
+            # Somente o e-mail do administrador exclusivo recebe role='admin'
+            if norm_email == exclusive_admin:
+                effective_role = "admin"
+            elif role == "admin":
+                effective_role = "user"
+            else:
+                effective_role = role or "user"
             conn.execute(
                 """
                 INSERT INTO users (id, email, nome, password_hash, google_sub, role, plan_tier, is_active, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                 """,
-                (uid, email.strip().lower(), nome.strip(), password_hash, google_sub, role, plan_tier, now, now),
+                (uid, norm_email, nome.strip(), password_hash, google_sub, effective_role, plan_tier, now, now),
             )
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
             return dict(row)
@@ -223,7 +260,26 @@ class SaaSDatabase:
         plan_tier: str | None = None,
         role: str | None = None,
         is_active: bool | None = None,
+        admin_email: str = "diocelio@bluestars.com.br",
     ) -> dict[str, Any] | None:
+        current = self.get_user_by_id(user_id)
+        if not current:
+            return None
+        exclusive_admin = admin_email.strip().lower()
+        is_target_admin = str(current["email"]).strip().lower() == exclusive_admin
+
+        if role is not None:
+            if role == "admin" and not is_target_admin:
+                raise PermissionError(
+                    f"Acesso administrativo é exclusivo de {exclusive_admin}."
+                )
+            if role != "admin" and is_target_admin:
+                raise PermissionError(
+                    "Não é permitido remover a permissão do administrador exclusivo."
+                )
+        if is_active is False and is_target_admin:
+            raise PermissionError("Não é permitido desativar a conta do administrador exclusivo.")
+
         fields: list[str] = []
         values: list[Any] = []
         if plan_tier is not None and plan_tier in PLANOS:
@@ -236,7 +292,7 @@ class SaaSDatabase:
             fields.append("is_active = ?")
             values.append(1 if is_active else 0)
         if not fields:
-            return self.get_user_by_id(user_id)
+            return current
         fields.append("updated_at = ?")
         values.append(_utc_iso())
         values.append(user_id)
@@ -503,7 +559,7 @@ class SaaSDatabase:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    # === HISTÓRICO DE CONSULTAS POR USUÁRIO ===
+    # === HISTÓRICO DE CONSULTAS (AGENTE GRAPHRAG) E BUSCAS HÍBRIDAS POR USUÁRIO ===
 
     def save_chat_entry(
         self, user_id: str, edicao: str, pergunta: str, resposta: dict[str, Any]
@@ -519,21 +575,159 @@ class SaaSDatabase:
             )
         return cid
 
-    def list_user_chats(self, user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    def list_user_chats(
+        self, user_id: str, limit: int = 50, q: str = "", include_payload: bool = True
+    ) -> list[dict[str, Any]]:
+        query_filter = q.strip()
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT id, edicao, pergunta, resposta_json, created_at
-                FROM saved_chats
-                WHERE user_id = ?
-                ORDER BY created_at DESC
-                LIMIT ?
-                """,
-                (user_id, limit),
-            ).fetchall()
+            if query_filter:
+                like = f"%{query_filter}%"
+                rows = conn.execute(
+                    """
+                    SELECT id, edicao, pergunta, resposta_json, created_at
+                    FROM saved_chats
+                    WHERE user_id = ? AND lower(pergunta) LIKE lower(?)
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """,
+                    (user_id, like, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, edicao, pergunta, resposta_json, created_at
+                    FROM saved_chats
+                    WHERE user_id = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """,
+                    (user_id, limit),
+                ).fetchall()
             out: list[dict[str, Any]] = []
             for r in rows:
                 d = dict(r)
-                d["resposta"] = json.loads(d.pop("resposta_json"))
+                parsed = json.loads(d.pop("resposta_json"))
+                d["fontes_count"] = len(parsed.get("fontes") or [])
+                if include_payload:
+                    d["resposta"] = parsed
                 out.append(d)
             return out
+
+    def get_user_chat(self, user_id: str, chat_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT id, edicao, pergunta, resposta_json, created_at
+                FROM saved_chats
+                WHERE id = ? AND user_id = ?
+                """,
+                (chat_id, user_id),
+            ).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["resposta"] = json.loads(d.pop("resposta_json"))
+            return d
+
+    def delete_user_chat(self, user_id: str, chat_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM saved_chats WHERE id = ? AND user_id = ?",
+                (chat_id, user_id),
+            )
+            return cur.rowcount > 0
+
+    def save_search_entry(
+        self,
+        *,
+        user_id: str,
+        query: str,
+        edicao: str,
+        norma_codigo: str | None,
+        incluir_revogados: bool,
+        resultado: dict[str, Any],
+    ) -> str:
+        sid = uuid.uuid4().hex[:12]
+        total_hits = int(resultado.get("total") or len(resultado.get("hits") or []))
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO saved_searches (
+                    id, user_id, query, edicao, norma_codigo, incluir_revogados,
+                    total_hits, resultado_json, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    sid,
+                    user_id,
+                    query.strip(),
+                    edicao,
+                    (norma_codigo or "").strip() or None,
+                    1 if incluir_revogados else 0,
+                    total_hits,
+                    json.dumps(resultado, ensure_ascii=False),
+                    _utc_iso(),
+                ),
+            )
+        return sid
+
+    def list_user_searches(
+        self, user_id: str, limit: int = 50, q: str = ""
+    ) -> list[dict[str, Any]]:
+        query_filter = q.strip()
+        with self._connect() as conn:
+            if query_filter:
+                like = f"%{query_filter}%"
+                rows = conn.execute(
+                    """
+                    SELECT id, query, edicao, norma_codigo, incluir_revogados, total_hits, created_at
+                    FROM saved_searches
+                    WHERE user_id = ? AND lower(query) LIKE lower(?)
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """,
+                    (user_id, like, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, query, edicao, norma_codigo, incluir_revogados, total_hits, created_at
+                    FROM saved_searches
+                    WHERE user_id = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """,
+                    (user_id, limit),
+                ).fetchall()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(r)
+                d["incluir_revogados"] = bool(d["incluir_revogados"])
+                out.append(d)
+            return out
+
+    def get_user_search(self, user_id: str, search_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT id, query, edicao, norma_codigo, incluir_revogados, total_hits, resultado_json, created_at
+                FROM saved_searches
+                WHERE id = ? AND user_id = ?
+                """,
+                (search_id, user_id),
+            ).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["incluir_revogados"] = bool(d["incluir_revogados"])
+            d["resultado"] = json.loads(d.pop("resultado_json"))
+            return d
+
+    def delete_user_search(self, user_id: str, search_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM saved_searches WHERE id = ? AND user_id = ?",
+                (search_id, user_id),
+            )
+            return cur.rowcount > 0

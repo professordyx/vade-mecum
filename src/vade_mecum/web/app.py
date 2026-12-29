@@ -323,6 +323,7 @@ def create_app(
 
     saas_db_path = db_path_override or (initial_settings.data_dir / "vademecum_saas.db")
     saas_db = SaaSDatabase(saas_db_path)
+    saas_db.enforce_exclusive_admin(initial_settings.admin_email)
 
     app = FastAPI(
         title="Vade Mecum Pro — Legal GraphRAG",
@@ -361,12 +362,23 @@ def create_app(
             return None, None
         return user, jti
 
+    def _is_exclusive_admin(user: dict[str, Any] | None) -> bool:
+        if not user or not user.get("is_active"):
+            return False
+        settings, _ = config_manager.load_settings()
+        return (
+            user.get("role") == "admin"
+            and str(user.get("email") or "").strip().lower()
+            == settings.admin_email.strip().lower()
+        )
+
     def _public_user(user: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": user["id"],
             "email": user["email"],
             "nome": user["nome"],
             "role": user["role"],
+            "is_admin": _is_exclusive_admin(user),
             "plan_tier": user["plan_tier"],
             "is_active": bool(user["is_active"]),
             "created_at": user["created_at"],
@@ -417,10 +429,10 @@ def create_app(
                     status_code=401,
                     content={"detail": "Autenticação necessária para acessar o Painel Administrativo."},
                 )
-            if user["role"] != "admin":
+            if not _is_exclusive_admin(user):
                 return JSONResponse(
                     status_code=403,
-                    content={"detail": "Acesso restrito a administradores da plataforma."},
+                    content={"detail": "Acesso exclusivo ao administrador do sistema."},
                 )
         return await call_next(request)
 
@@ -472,16 +484,20 @@ def create_app(
             raise HTTPException(status_code=400, detail="Informe um endereço de e-mail válido.")
         if saas_db.get_user_by_email(req.email):
             raise HTTPException(status_code=409, detail="Já existe uma conta cadastrada com este e-mail.")
+        settings, _ = config_manager.load_settings()
         user = saas_db.create_user(
             email=req.email,
             nome=req.nome,
             password_hash=hash_password(req.password),
             plan_tier="free",
+            admin_email=settings.admin_email,
         )
         return _issue_session_response(response, user, request)
 
     @app.post("/api/auth/login")
     def auth_login(req: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+        settings, _ = config_manager.load_settings()
+        saas_db.enforce_exclusive_admin(settings.admin_email)
         user = saas_db.get_user_by_email(req.email)
         if not user or not verify_password(req.password, user.get("password_hash")):
             raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
@@ -509,7 +525,11 @@ def create_app(
                     nome=ginfo["nome"],
                     google_sub=ginfo["sub"],
                     plan_tier="free",
+                    admin_email=settings.admin_email,
                 )
+        saas_db.enforce_exclusive_admin(settings.admin_email)
+        if user:
+            user = saas_db.get_user_by_id(user["id"])
         if not user or not user.get("is_active"):
             raise HTTPException(status_code=403, detail="Conta desativada pelo administrador.")
         return _issue_session_response(response, user, request)
@@ -546,11 +566,71 @@ def create_app(
         }
 
     @app.get("/api/chats")
-    def api_user_chats(request: Request, limit: int = 20) -> dict[str, Any]:
+    def api_user_chats(
+        request: Request, limit: int = 50, q: str = "", summary: bool = False
+    ) -> dict[str, Any]:
         user, _ = _get_current_user(request)
         if not user:
             raise HTTPException(status_code=401, detail="Faça login para ver seu histórico de consultas.")
-        return {"chats": saas_db.list_user_chats(user["id"], limit=max(1, min(limit, 50)))}
+        return {
+            "chats": saas_db.list_user_chats(
+                user["id"],
+                limit=max(1, min(limit, 100)),
+                q=q,
+                include_payload=not summary,
+            )
+        }
+
+    @app.get("/api/chats/{chat_id}")
+    def api_get_user_chat(chat_id: str, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Faça login para reabrir consultas salvas.")
+        chat = saas_db.get_user_chat(user["id"], chat_id)
+        if not chat:
+            raise HTTPException(status_code=404, detail="Consulta não encontrada no seu histórico.")
+        return chat
+
+    @app.delete("/api/chats/{chat_id}")
+    def api_delete_user_chat(chat_id: str, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Autenticação necessária.")
+        deleted = saas_db.delete_user_chat(user["id"], chat_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Consulta não encontrada.")
+        return {"ok": True, "deleted_id": chat_id}
+
+    @app.get("/api/searches")
+    def api_user_searches(request: Request, limit: int = 50, q: str = "") -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Faça login para ver seu histórico de buscas.")
+        return {
+            "searches": saas_db.list_user_searches(
+                user["id"], limit=max(1, min(limit, 100)), q=q
+            )
+        }
+
+    @app.get("/api/searches/{search_id}")
+    def api_get_user_search(search_id: str, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Faça login para reabrir buscas salvas.")
+        entry = saas_db.get_user_search(user["id"], search_id)
+        if not entry:
+            raise HTTPException(status_code=404, detail="Busca não encontrada no seu histórico.")
+        return entry
+
+    @app.delete("/api/searches/{search_id}")
+    def api_delete_user_search(search_id: str, request: Request) -> dict[str, Any]:
+        user, _ = _get_current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Autenticação necessária.")
+        deleted = saas_db.delete_user_search(user["id"], search_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Busca não encontrada.")
+        return {"ok": True, "deleted_id": search_id}
 
     # === COBRANÇA ASAAS (PIX + CARTÃO + ASSINATURAS) ===
 
@@ -686,7 +766,7 @@ def create_app(
             raise HTTPException(status_code=503, detail=f"Erro ao consultar grafo: {exc}") from exc
 
     @app.post("/api/search")
-    def api_search(req: SearchRequest) -> dict[str, Any]:
+    def api_search(req: SearchRequest, request: Request) -> dict[str, Any]:
         try:
             store, _ = state.get_store()
             embedder = state.get_embedder(allow_local_fallback=True)
@@ -705,7 +785,7 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Falha na busca híbrida: {exc}") from exc
 
-        return {
+        result_payload = {
             "intent": analysis.intent,
             "weights": {
                 "lexical": analysis.lexical_weight,
@@ -715,6 +795,17 @@ def create_app(
             "total": len(hits),
             "hits": [h.model_dump(mode="json") for h in hits],
         }
+        user, _ = _get_current_user(request)
+        if user:
+            result_payload["search_id"] = saas_db.save_search_entry(
+                user_id=user["id"],
+                query=req.query,
+                edicao=req.edicao,
+                norma_codigo=req.norma_codigo,
+                incluir_revogados=req.incluir_revogados,
+                resultado=result_payload,
+            )
+        return result_payload
 
     @app.get("/api/graph/subgraph")
     def api_subgraph(urn: str, edicao: str = "live", depth: int = 1) -> dict[str, Any]:
@@ -862,8 +953,9 @@ def create_app(
 
         if user:
             quota_info = saas_db.check_and_record_ask(user, req.edicao, req.pergunta)
-            saas_db.save_chat_entry(user["id"], req.edicao, req.pergunta, payload)
+            chat_id = saas_db.save_chat_entry(user["id"], req.edicao, req.pergunta, payload)
             payload["quota"] = quota_info
+            payload["chat_id"] = chat_id
         return payload
 
     # === Painel Administrativo ===
@@ -874,12 +966,17 @@ def create_app(
 
     @app.patch("/api/admin/users/{user_id}")
     def admin_update_user(user_id: str, req: AdminUserUpdateRequest) -> dict[str, Any]:
-        updated = saas_db.update_user_admin(
-            user_id,
-            plan_tier=req.plan_tier,
-            role=req.role,
-            is_active=req.is_active,
-        )
+        settings, _ = config_manager.load_settings()
+        try:
+            updated = saas_db.update_user_admin(
+                user_id,
+                plan_tier=req.plan_tier,
+                role=req.role,
+                is_active=req.is_active,
+                admin_email=settings.admin_email,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         if not updated:
             raise HTTPException(status_code=404, detail="Usuário não encontrado.")
         return {"user": _public_user(updated), "quota": saas_db.get_quota_status(updated)}

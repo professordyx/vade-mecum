@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vade Mecum Pro — Legal GraphRAG</title>
-  <link rel="stylesheet" href="static/theme.css?v=5" />
-  <link rel="stylesheet" href="static/styles.css?v=5" />
+  <link rel="stylesheet" href="static/theme.css?v=6" />
+  <link rel="stylesheet" href="static/styles.css?v=6" />
 </head>
 <body>
   <!-- === MODAL DE AUTENTICAÇÃO (LOGIN / CADASTRO / GOOGLE) === -->
@@ -137,82 +137,126 @@
     <main class="main">
       <!-- === TAB 1: CHAT AGENTE GRAPHRAG === -->
       <section class="tab-panel active" id="tab-chat">
-        <header class="panel-header">
-          <div>
-            <div class="eyebrow">AGENTE LEGAL GRAPHRAG</div>
-            <h2>Pesquisa Jurídica por Grafo de Conhecimento</h2>
-            <p>Respostas estruturadas, links oficiais Planalto/LexML, verificação de vigência e conexões visuais entre leis.</p>
-          </div>
-        </header>
-
-        <div class="quick-prompts">
-          <button class="chip" data-prompt="Como funciona o IBS e a não cumulatividade plena no art. 156-A da CF e na LC 214/2025?">
-            IBS e Art. 156-A (CF + LC 214)
-          </button>
-          <button class="chip" data-prompt="Quais são as competências do Comitê Gestor do IBS (CGIBS) na LC 227/2026?">
-            CGIBS na LC 227/2026
-          </button>
-          <button class="chip" data-prompt="Qual o prazo decadencial e prescricional do crédito tributário nos arts. 173 e 174 do CTN e quais súmulas se aplicam?">
-            Decadência &amp; Prescrição (CTN + Súmulas)
-          </button>
-          <button class="chip" data-prompt="O que o CDC estabelece no art. 42 sobre a cobrança e exposição ao ridículo do consumidor inadimplente?">
-            CDC Art. 42 (Consumidor)
-          </button>
-        </div>
-
-        <div class="chat-feed" id="chat-feed">
-          <div class="chat-msg assistant">
-            <div class="msg-meta">Vade Mecum Pro • Pronto</div>
-            <div class="msg-body">
-              Pergunte sobre qualquer tema da Constituição, Códigos (CC, CPC, CP, CPP, CLT, CDC, ECA, CTN), Reforma Tributária (EC 132/2023, LC 214/2025, LC 227/2026) ou Súmulas do STF e STJ.
-              <br /><br />
-              Cada resposta traz <strong>fundamentação ancorada em artigos vigentes</strong>, <strong>links oficiais</strong> e a <strong>perspectiva visual das relações no grafo de conhecimento</strong>.
+        <div class="workspace-split" id="chat-workspace">
+          <aside class="history-pane" id="chat-history-pane" aria-label="Histórico de consultas do Agente">
+            <div class="history-pane-head">
+              <button type="button" class="btn btn-primary btn-sm history-new-btn" id="btn-new-chat">+ Nova Consulta</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-chat-hist" title="Recolher histórico">◧</button>
             </div>
+            <input
+              type="search"
+              id="chat-history-filter"
+              class="input history-filter"
+              placeholder="Filtrar histórico..."
+              autocomplete="off"
+            />
+            <div class="history-groups" id="chat-history-list">
+              <p class="muted history-empty">Faça login para salvar e retomar suas consultas.</p>
+            </div>
+          </aside>
+
+          <div class="workspace-main">
+            <header class="panel-header">
+              <div>
+                <div class="eyebrow">AGENTE LEGAL GRAPHRAG</div>
+                <h2>Pesquisa Jurídica por Grafo de Conhecimento</h2>
+                <p>Respostas estruturadas, links oficiais Planalto/LexML, verificação de vigência, cópia e exportação em PDF.</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-open-chat-hist" title="Mostrar/ocultar histórico">🕘 Histórico</button>
+            </header>
+
+            <div class="quick-prompts">
+              <button class="chip" data-prompt="Como funciona o IBS e a não cumulatividade plena no art. 156-A da CF e na LC 214/2025?">
+                IBS e Art. 156-A (CF + LC 214)
+              </button>
+              <button class="chip" data-prompt="Quais são as competências do Comitê Gestor do IBS (CGIBS) na LC 227/2026?">
+                CGIBS na LC 227/2026
+              </button>
+              <button class="chip" data-prompt="Qual o prazo decadencial e prescricional do crédito tributário nos arts. 173 e 174 do CTN e quais súmulas se aplicam?">
+                Decadência &amp; Prescrição (CTN + Súmulas)
+              </button>
+              <button class="chip" data-prompt="O que o CDC estabelece no art. 42 sobre a cobrança e exposição ao ridículo do consumidor inadimplente?">
+                CDC Art. 42 (Consumidor)
+              </button>
+            </div>
+
+            <div class="chat-feed" id="chat-feed">
+              <div class="chat-msg assistant">
+                <div class="msg-meta">Vade Mecum Pro • Pronto</div>
+                <div class="msg-body">
+                  Pergunte sobre qualquer tema da Constituição, Códigos (CC, CPC, CP, CPP, CLT, CDC, ECA, CTN), Reforma Tributária (EC 132/2023, LC 214/2025, LC 227/2026) ou Súmulas do STF e STJ.
+                  <br /><br />
+                  Cada resposta traz <strong>fundamentação ancorada em artigos vigentes</strong>, <strong>links oficiais</strong>, a <strong>perspectiva visual das relações no grafo de conhecimento</strong> e botões para <strong>copiar ou exportar em PDF</strong>.
+                </div>
+              </div>
+            </div>
+
+            <form class="chat-form" id="chat-form">
+              <input
+                type="text"
+                id="chat-input"
+                class="input"
+                placeholder="Digite sua consulta jurídica (ex.: art. 156-A CF, prescrição CTN, CGIBS LC 227)..."
+                required
+              />
+              <button type="submit" class="btn btn-primary" id="chat-submit">Consultar Agente</button>
+            </form>
           </div>
         </div>
-
-        <form class="chat-form" id="chat-form">
-          <input
-            type="text"
-            id="chat-input"
-            class="input"
-            placeholder="Digite sua consulta jurídica (ex.: art. 156-A CF, prescrição CTN, CGIBS LC 227)..."
-            required
-          />
-          <button type="submit" class="btn btn-primary" id="chat-submit">Consultar Agente</button>
-        </form>
       </section>
 
       <!-- === TAB 2: BUSCA HÍBRIDA === -->
       <section class="tab-panel" id="tab-search">
-        <header class="panel-header">
-          <div>
-            <div class="eyebrow">RECUPERAÇÃO HÍBRIDA</div>
-            <h2>Busca Léxica (BM25) + Semântica + Expansão em Grafo</h2>
-            <p>Combine correspondência exata de dispositivos com similaridade semântica, remissões cruzadas e súmulas vinculadas.</p>
+        <div class="workspace-split" id="search-workspace">
+          <aside class="history-pane" id="search-history-pane" aria-label="Histórico de buscas léxicas e semânticas">
+            <div class="history-pane-head">
+              <button type="button" class="btn btn-primary btn-sm history-new-btn" id="btn-new-search">+ Nova Busca</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-search-hist" title="Recolher histórico">◧</button>
+            </div>
+            <input
+              type="search"
+              id="search-history-filter"
+              class="input history-filter"
+              placeholder="Filtrar buscas..."
+              autocomplete="off"
+            />
+            <div class="history-groups" id="search-history-list">
+              <p class="muted history-empty">Faça login para salvar e retomar suas buscas híbridas.</p>
+            </div>
+          </aside>
+
+          <div class="workspace-main">
+            <header class="panel-header">
+              <div>
+                <div class="eyebrow">RECUPERAÇÃO HÍBRIDA</div>
+                <h2>Busca Léxica (BM25) + Semântica + Expansão em Grafo</h2>
+                <p>Combine correspondência exata de dispositivos com similaridade semântica, remissões cruzadas e súmulas vinculadas.</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-open-search-hist" title="Mostrar/ocultar histórico">🕘 Histórico</button>
+            </header>
+
+            <form class="search-bar" id="search-form">
+              <input
+                type="text"
+                id="search-query"
+                class="input"
+                placeholder="Ex.: art. 173 CTN decadência ou split payment IBS CBS"
+                required
+              />
+              <select id="search-norma" class="select compact">
+                <option value="">Todas as normas</option>
+              </select>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="search-revoked" />
+                Incluir revogados
+              </label>
+              <button type="submit" class="btn btn-primary">Buscar</button>
+            </form>
+
+            <div id="search-meta" class="meta-strip hidden"></div>
+            <div id="search-results" class="results-grid"></div>
           </div>
-        </header>
-
-        <form class="search-bar" id="search-form">
-          <input
-            type="text"
-            id="search-query"
-            class="input"
-            placeholder="Ex.: art. 173 CTN decadência ou split payment IBS CBS"
-            required
-          />
-          <select id="search-norma" class="select compact">
-            <option value="">Todas as normas</option>
-          </select>
-          <label class="checkbox-inline">
-            <input type="checkbox" id="search-revoked" />
-            Incluir revogados
-          </label>
-          <button type="submit" class="btn btn-primary">Buscar</button>
-        </form>
-
-        <div id="search-meta" class="meta-strip hidden"></div>
-        <div id="search-results" class="results-grid"></div>
+        </div>
       </section>
 
       <!-- === TAB 3: EXPLORADOR VISUAL DE GRAFO (CATEGORIAS E RELAÇÕES) === -->
@@ -374,6 +418,7 @@
             <h2>Painel Administrativo</h2>
             <p>Gerencie chaves de API (Gemini, Google OAuth, Asaas), usuários/planos, atualizações incrementais e Súmulas STF/STJ.</p>
           </div>
+          <span class="badge ok" id="admin-exclusive-badge">Acesso exclusivo: diocelio@bluestars.com.br</span>
         </header>
 
         <div class="admin-grid">
@@ -637,6 +682,6 @@
     </main>
   </div>
 
-  <script src="static/app.js?v=5"></script>
+  <script src="static/app.js?v=6"></script>
 </body>
 </html>

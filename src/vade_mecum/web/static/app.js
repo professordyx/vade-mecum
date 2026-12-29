@@ -21,6 +21,11 @@ const state = {
   activeRelations: new Set(),
   lastGraphData: null,
   authMode: "login",
+  chatHistory: [],
+  activeChatId: null,
+  searchHistory: [],
+  activeSearchId: null,
+  renderedResults: new Map(),
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -78,11 +83,20 @@ function applyTheme(theme) {
 })();
 
 /* === NAVEGAÇÃO === */
+function isExclusiveAdmin() {
+  return Boolean(state.user?.is_admin) || !state.requireAuth;
+}
+
 function switchTab(tabId) {
+  if (tabId === "admin" && !isExclusiveAdmin()) {
+    tabId = "chat";
+  }
   $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabId}`));
+  if (tabId === "chat" && state.user) loadChatHistory($("#chat-history-filter")?.value || "");
+  if (tabId === "search" && state.user) loadSearchHistory($("#search-history-filter")?.value || "");
   if (tabId === "account" && state.user) loadUserChats();
-  if (tabId === "admin") {
+  if (tabId === "admin" && isExclusiveAdmin()) {
     loadAdminConfig();
     loadAdminUsers();
   }
@@ -202,10 +216,21 @@ function renderAuthState() {
   $("#account-guest-banner").classList.toggle("hidden", loggedIn);
   $("#account-content").classList.toggle("hidden", !loggedIn);
 
-  const isAdmin = state.user?.role === "admin" || !state.requireAuth;
+  const isAdmin = isExclusiveAdmin();
   $("#nav-admin-btn").classList.toggle("hidden", !isAdmin);
+  if (!isAdmin && $("#tab-admin")?.classList.contains("active")) {
+    switchTab("chat");
+  }
 
-  if (!loggedIn) return;
+  if (!loggedIn) {
+    state.chatHistory = [];
+    state.searchHistory = [];
+    state.activeChatId = null;
+    state.activeSearchId = null;
+    renderChatHistory();
+    renderSearchHistory();
+    return;
+  }
   $("#lbl-user-name").textContent = state.user.nome;
   $("#lbl-user-email").textContent = state.user.email;
   $("#lbl-user-plan").textContent = String(state.user.plan_tier || "free").toUpperCase();
@@ -231,6 +256,10 @@ async function refreshAuth() {
     state.requireAuth = me.require_auth;
     state.googleClientId = me.google_client_id || "";
     renderAuthState();
+    if (state.user) {
+      loadChatHistory();
+      loadSearchHistory();
+    }
   } catch {
     state.user = null;
     renderAuthState();
@@ -238,24 +267,26 @@ async function refreshAuth() {
 }
 
 /* === TAXONOMIA CROMÁTICA DO GRAFO === */
-function getCatColor(catId) {
+function getCatColor(catId, themeOverride = null) {
+  const theme = themeOverride || state.theme;
   const found = state.taxonomy.categories.find((c) => c.id === catId);
-  if (found) return state.theme === "dark" ? found.dark : found.light;
-  return state.theme === "dark" ? "#34D399" : "#2F6F65";
+  if (found) return theme === "dark" ? found.dark : found.light;
+  return theme === "dark" ? "#34D399" : "#2F6F65";
 }
 
-function getRelStyle(relId) {
+function getRelStyle(relId, themeOverride = null) {
+  const theme = themeOverride || state.theme;
   const found = state.taxonomy.relations.find((r) => r.id === relId);
   if (found) {
     return {
-      color: state.theme === "dark" ? found.dark : found.light,
+      color: theme === "dark" ? found.dark : found.light,
       dash: found.dash || "",
       width: found.width || 1.8,
       label: found.label,
     };
   }
   return {
-    color: state.theme === "dark" ? "#64748B" : "#94A3B8",
+    color: theme === "dark" ? "#64748B" : "#94A3B8",
     dash: "",
     width: 1.8,
     label: relId,
@@ -562,13 +593,15 @@ function buildDirectedGraphSvgMarkup({
   height,
   markerPrefix,
   interactiveClick = true,
+  themeOverride = null,
 }) {
   if (!nodes.length) {
     return `<text x="${width / 2}" y="${height / 2}" fill="#64748b" text-anchor="middle">Nenhum nó visível com os filtros atuais.</text>`;
   }
 
-  const textColor = state.theme === "dark" ? "#e8eff7" : "#1e293b";
-  const pillBg = state.theme === "dark" ? "#0f1622" : "#ffffff";
+  const effectiveTheme = themeOverride || state.theme;
+  const textColor = effectiveTheme === "dark" ? "#e8eff7" : "#1e293b";
+  const pillBg = effectiveTheme === "dark" ? "#0f1622" : "#ffffff";
   const cx = width / 2;
   const cy = height / 2;
 
@@ -605,7 +638,7 @@ function buildDirectedGraphSvgMarkup({
   // Coleta cores únicas de arestas para criar <marker> de setinhas direcionais
   const markerDefs = new Map();
   edges.forEach((e) => {
-    const rs = getRelStyle(e.label);
+    const rs = getRelStyle(e.label, effectiveTheme);
     const safeId = `${markerPrefix}-${e.label.replace(/[^a-zA-Z0-9]/g, "")}`;
     if (!markerDefs.has(safeId)) {
       markerDefs.set(
@@ -630,7 +663,7 @@ function buildDirectedGraphSvgMarkup({
       const b = pos.get(e.target);
       const rA = radiusMap.get(e.source) || 20;
       const rB = radiusMap.get(e.target) || 20;
-      const rs = getRelStyle(e.label);
+      const rs = getRelStyle(e.label, effectiveTheme);
       const safeId = `${markerPrefix}-${e.label.replace(/[^a-zA-Z0-9]/g, "")}`;
 
       const dx = b.x - a.x;
@@ -694,7 +727,7 @@ function buildDirectedGraphSvgMarkup({
     .map((n) => {
       const p = pos.get(n.id);
       const r = radiusMap.get(n.id) || 20;
-      const color = getCatColor(n.category || "constitucional");
+      const color = getCatColor(n.category || "constitucional", effectiveTheme);
       const isCenter = n.group === "center";
       const isRev = n.status === "REVOGADO" || n.status === "VETADO";
       const isSum = n.category === "sumula";
@@ -703,7 +736,7 @@ function buildDirectedGraphSvgMarkup({
 
       const shortCode = (n.norma_codigo || n.label.split(/\s+/)[0] || "LEI").slice(0, 6).toUpperCase();
       const fillColor = isCenter ? color : color;
-      const fillOp = isCenter ? "0.92" : state.theme === "dark" ? "0.28" : "0.18";
+      const fillOp = isCenter ? "0.92" : effectiveTheme === "dark" ? "0.28" : "0.18";
       const innerTxtColor = isCenter ? "#ffffff" : color;
 
       const shape = isSum
@@ -734,7 +767,9 @@ function buildDirectedGraphSvgMarkup({
   return defsSvg + edgePaths.join("") + nodeSvg + edgeLabels.join("");
 }
 
-function renderInlineGraphSection(grafo) {
+function renderInlineGraphSection(grafo, opts = {}) {
+  const themeOverride = opts.themeOverride || null;
+  const interactiveClick = opts.interactiveClick !== false;
   const nodes = grafo?.nodes || [];
   const edges = grafo?.edges || [];
   const leiLinks = grafo?.conexoes_entre_leis || [];
@@ -761,7 +796,7 @@ function renderInlineGraphSection(grafo) {
   const legendHtml = usedCats
     .map((cid) => {
       const found = state.taxonomy.categories.find((c) => c.id === cid);
-      const col = getCatColor(cid);
+      const col = getCatColor(cid, themeOverride);
       const lbl = found ? found.label : cid;
       return `<span class="inline-leg-item"><i class="sw" style="background:${col}"></i>${esc(lbl)}</span>`;
     })
@@ -776,7 +811,8 @@ function renderInlineGraphSection(grafo) {
     width,
     height,
     markerPrefix,
-    interactiveClick: true,
+    interactiveClick,
+    themeOverride,
   });
 
   const listHtml = resumo.length
@@ -791,10 +827,490 @@ function renderInlineGraphSection(grafo) {
       <div class="agent-section-title">🕸️ Perspectiva do Grafo de Conhecimento (Categorias &amp; Relações entre Leis)</div>
       ${macroHtml}
       ${legendHtml ? `<div class="inline-legend">${legendHtml}</div>` : ""}
-      ${shownNodes.length > 1 ? `<svg class="inline-graph-svg" viewBox="0 0 ${width} ${height}">${svgMarkup}</svg>` : ""}
+      ${shownNodes.length > 1 ? `<svg class="inline-graph-svg" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${svgMarkup}</svg>` : ""}
       ${listHtml}
     </div>`;
 }
+
+/* === COPIAR RESPOSTA & EXPORTAR PDF VETORIAL (AGENTE GRAPHRAG) === */
+function markdownToPlainText(md) {
+  return String(md || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 ($2)")
+    .replace(/^>\s?/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function buildCopyPayload(entry, mode = "plain") {
+  const { pergunta, edicao, resp } = entry;
+  const fontes = resp?.fontes || [];
+  const resumoRel = resp?.grafo_conexoes?.resumo_relacoes || [];
+
+  if (mode === "markdown") {
+    const lines = [
+      `# Consulta Jurídica — Vade Mecum Pro`,
+      `**Pergunta:** ${pergunta}`,
+      `**Edição:** ${edicao || "live"}`,
+      "",
+      String(resp?.answer || "").trim(),
+    ];
+    if (fontes.length) {
+      lines.push("", "## Fontes Oficiais");
+      fontes.forEach((f) => {
+        const url = f.url_oficial || f.url_lexml || "";
+        const disps = (f.dispositivos || []).map((d) => d.rotulo).join(", ");
+        lines.push(`- **${f.codigo}** (${f.nome})${disps ? ` — ${disps}` : ""}${url ? ` — [Fonte Oficial](${url})` : ""}`);
+      });
+    }
+    if (resumoRel.length) {
+      lines.push("", "## Conexões no Grafo de Conhecimento");
+      resumoRel.slice(0, 10).forEach((r) => lines.push(`- ${r.origem} —[${r.relacao}]→ ${r.destino}`));
+    }
+    lines.push("", "---", "*Gerado em Vade Mecum Pro (https://vade-mecum.pro) · © Diocélio Dornela Goulart (https://dioceliogoulart.com.br)*");
+    return lines.join("\n");
+  }
+
+  const lines = [
+    "VADE MECUM PRO — PESQUISA JURÍDICA POR GRAFO DE CONHECIMENTO",
+    `Pergunta: ${pergunta}`,
+    `Edição consultada: ${edicao || "live"}`,
+    "------------------------------------------------------------",
+    "",
+    markdownToPlainText(resp?.answer || ""),
+  ];
+  if (fontes.length) {
+    lines.push("", "FONTES OFICIAIS:");
+    fontes.forEach((f) => {
+      const disps = (f.dispositivos || []).map((d) => d.rotulo).join(", ");
+      const url = f.url_oficial || f.url_lexml || "";
+      lines.push(`• ${f.codigo} — ${f.nome}${disps ? ` (${disps})` : ""}${url ? ` | ${url}` : ""}`);
+    });
+  }
+  if (resumoRel.length) {
+    lines.push("", "CONEXÕES NO GRAFO DE CONHECIMENTO:");
+    resumoRel.slice(0, 10).forEach((r) => lines.push(`• ${r.origem} --[${r.relacao}]--> ${r.destino}`));
+  }
+  lines.push("", "Gerado em https://vade-mecum.pro — © Diocélio Dornela Goulart (https://dioceliogoulart.com.br)");
+  return lines.join("\n");
+}
+
+async function writeToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.left = "-9999px";
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  ta.remove();
+}
+
+window.copyAgentResult = async function copyAgentResult(resultKey, mode, btnEl) {
+  const entry = state.renderedResults.get(resultKey);
+  if (!entry) return;
+  try {
+    const text = buildCopyPayload(entry, mode);
+    await writeToClipboard(text);
+    if (btnEl) {
+      const orig = btnEl.textContent;
+      btnEl.textContent = "✓ Copiado!";
+      btnEl.classList.add("copied");
+      setTimeout(() => {
+        btnEl.textContent = orig;
+        btnEl.classList.remove("copied");
+      }, 1800);
+    }
+  } catch {
+    alert("Não foi possível copiar para a área de transferência.");
+  }
+};
+
+window.exportAgentResultPdf = function exportAgentResultPdf(resultKey) {
+  const entry = state.renderedResults.get(resultKey);
+  if (!entry) return;
+  const { pergunta, edicao, created_at, resp } = entry;
+  const when = created_at ? new Date(created_at).toLocaleString("pt-BR") : new Date().toLocaleString("pt-BR");
+  const userLabel = state.user ? `${state.user.nome} (${state.user.email})` : "Consulta Vade Mecum Pro";
+
+  const answerHtml = renderMarkdown(resp?.answer || "");
+  const fontes = resp?.fontes || [];
+  const sourcesHtml = fontes.length
+    ? `<section class="pdf-sec">
+        <h3>Fontes Oficiais e Links Diretos</h3>
+        <div class="pdf-sources">
+          ${fontes
+            .map((f) => {
+              const disps = (f.dispositivos || []).map((d) => esc(d.rotulo)).join(" · ");
+              const links = [];
+              if (f.url_oficial) {
+                links.push(`<a href="${esc(f.url_oficial)}" target="_blank" rel="noopener noreferrer">${esc(f.url_oficial)}</a>`);
+              }
+              if (f.url_lexml) {
+                links.push(`<a href="${esc(f.url_lexml)}" target="_blank" rel="noopener noreferrer">LexML URN</a>`);
+              }
+              return `<div class="pdf-src-card">
+                <div class="pdf-src-head"><strong>${esc(f.codigo)}</strong> — ${esc(f.nome)}</div>
+                ${disps ? `<div class="pdf-src-disp">Dispositivos: ${disps}</div>` : ""}
+                ${f.enunciado ? `<div class="pdf-src-disp">${esc(f.enunciado)}</div>` : ""}
+                ${links.length ? `<div class="pdf-src-links">${links.join(" &nbsp;|&nbsp; ")}</div>` : ""}
+              </div>`;
+            })
+            .join("")}
+        </div>
+      </section>`
+    : "";
+
+  // Renderiza o grafo em paleta CLARA vetorial (alta legibilidade em papel A4 branco)
+  const graphHtml = renderInlineGraphSection(resp?.grafo_conexoes, {
+    themeOverride: "light",
+    interactiveClick: false,
+  });
+
+  const alerts = resp?.alertas_vigencia || [];
+  const alertsHtml = alerts.length
+    ? `<div class="pdf-alert"><strong>Alertas de Vigência:</strong><ul>${alerts
+        .map((a) => `<li>${esc(a)}</li>`)
+        .join("")}</ul></div>`
+    : "";
+
+  const docTitle = `VadeMecumPro_${String(pergunta || "consulta").slice(0, 42).replace(/[^a-zA-Z0-9À-ÿ]+/g, "_")}`;
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(docTitle)}</title>
+  <style>
+    @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.55;
+      font-size: 11pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .print-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+    .print-toolbar button {
+      background: #2f6f65;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pdf-header {
+      background: linear-gradient(135deg, #1b3248 0%, #24405b 55%, #2f6f65 100%);
+      color: #ffffff;
+      padding: 18px 22px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .pdf-brand { font-size: 17pt; font-weight: 800; letter-spacing: -0.02em; }
+    .pdf-sub { font-size: 9pt; opacity: 0.85; margin-top: 2px; }
+    .pdf-meta { text-align: right; font-size: 8.8pt; line-height: 1.45; opacity: 0.92; }
+    .pdf-question {
+      background: #f0f9f7;
+      border: 1px solid #b5ded6;
+      border-left: 4px solid #2f6f65;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-bottom: 16px;
+    }
+    .pdf-q-label { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.09em; font-weight: 800; color: #2f6f65; margin-bottom: 4px; }
+    .pdf-q-text { font-size: 12pt; font-weight: 700; color: #0f172a; }
+    .pdf-alert { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 9.8pt; color: #991b1b; }
+    .md-content h2, .md-content h3, .md-content h4 { color: #172b40; margin: 14px 0 6px; page-break-after: avoid; }
+    .md-content p { margin: 0 0 8px; }
+    .md-content ul, .md-content ol { margin: 6px 0 10px; padding-left: 20px; }
+    .md-content blockquote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #2f6f65; background: #f8fafc; color: #334155; }
+    .md-content table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 9.5pt; }
+    .md-content th, .md-content td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    .md-content th { background: #f1f5f9; font-weight: 700; }
+    .md-content a, a { color: #1d4ed8; text-decoration: underline; word-break: break-all; }
+    .pdf-sec { margin-top: 18px; padding-top: 12px; border-top: 1px solid #cbd5e1; page-break-inside: avoid; }
+    .pdf-sec h3, .agent-section-title { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.08em; color: #2f6f65; margin: 0 0 10px; font-weight: 800; }
+    .pdf-sources { display: flex; flex-direction: column; gap: 8px; }
+    .pdf-src-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; background: #f8fafc; font-size: 9.5pt; page-break-inside: avoid; }
+    .pdf-src-disp { color: #475569; margin-top: 3px; font-size: 9pt; }
+    .pdf-src-links { margin-top: 4px; font-size: 8.8pt; }
+    .agent-section { margin-top: 18px; padding-top: 12px; border-top: 1px solid #cbd5e1; page-break-inside: avoid; }
+    .law-rel-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .law-rel-chip { font-size: 8.8pt; padding: 3px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; }
+    .rel-arrow { color: #2f6f65; font-family: monospace; }
+    .inline-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: 8.8pt; color: #475569; }
+    .inline-leg-item { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+    .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .inline-graph-svg { width: 100%; height: auto; max-height: 290px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; }
+    .rel-list { margin: 8px 0 0; padding-left: 18px; font-size: 9pt; color: #475569; }
+    .pdf-footer {
+      margin-top: 22px;
+      padding-top: 10px;
+      border-top: 1px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+    @media print {
+      body { padding: 0; }
+      .print-toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <span><strong>Pré-visualização A4 Vetorial</strong> — Use "Salvar como PDF" no diálogo de impressão para manter links clicáveis e grafo vetorial nítido.</span>
+    <button type="button" onclick="window.print()">📄 Imprimir / Salvar PDF</button>
+  </div>
+
+  <header class="pdf-header">
+    <div>
+      <div class="pdf-brand">§ Vade Mecum Pro</div>
+      <div class="pdf-sub">Parecer de Pesquisa Jurídica por Grafo de Conhecimento (Legal GraphRAG)</div>
+    </div>
+    <div class="pdf-meta">
+      <div><strong>Edição:</strong> ${esc(edicao || "live")}</div>
+      <div><strong>Data:</strong> ${esc(when)}</div>
+      <div>${esc(userLabel)}</div>
+    </div>
+  </header>
+
+  <section class="pdf-question">
+    <div class="pdf-q-label">Consulta Realizada</div>
+    <div class="pdf-q-text">${esc(pergunta)}</div>
+  </section>
+
+  ${alertsHtml}
+  <main class="md-content">${answerHtml}</main>
+  ${sourcesHtml}
+  ${graphHtml}
+
+  <footer class="pdf-footer">
+    <span>© 2026 Diocélio Dornela Goulart · Todos os direitos reservados</span>
+    <span><a href="https://dioceliogoulart.com.br">dioceliogoulart.com.br</a> · <a href="https://vade-mecum.pro">vade-mecum.pro</a></span>
+  </footer>
+  <script>window.addEventListener("load", () => { setTimeout(() => window.print(), 250); });</script>
+</body>
+</html>`;
+
+  const popup = window.open("", "_blank", "width=960,height=820");
+  if (popup) {
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+  } else {
+    // Fallback se popups estiverem bloqueados: iframe oculto para impressão direta
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+    iframe.contentDocument.open();
+    iframe.contentDocument.write(html);
+    iframe.contentDocument.close();
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => iframe.remove(), 3000);
+    }, 350);
+  }
+};
+
+function renderAgentActionBar(resultKey) {
+  return `
+    <div class="msg-actions">
+      <button type="button" class="msg-action-btn" onclick="copyAgentResult('${esc(resultKey)}', 'plain', this)">📋 Copiar texto</button>
+      <button type="button" class="msg-action-btn" onclick="copyAgentResult('${esc(resultKey)}', 'markdown', this)">📝 Copiar Markdown</button>
+      <button type="button" class="msg-action-btn pdf" onclick="exportAgentResultPdf('${esc(resultKey)}')">📄 Exportar PDF</button>
+    </div>`;
+}
+
+function buildAgentResponseHtml(pergunta, edicao, resp, createdAt = null) {
+  const resultKey = `res_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  state.renderedResults.set(resultKey, {
+    pergunta,
+    edicao: edicao || (resp.edicoes_consultadas || [])[0] || "live",
+    created_at: createdAt || new Date().toISOString(),
+    resp,
+  });
+  return (
+    `<div class="md-content">${renderMarkdown(resp.answer)}</div>` +
+    renderSourcesSection(resp.fontes) +
+    renderInlineGraphSection(resp.grafo_conexoes) +
+    renderAgentActionBar(resultKey)
+  );
+}
+
+/* === AGRUPAMENTO CRONOLÓGICO ESTILO CHATGPT === */
+function groupHistoryByDate(items) {
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const sevenDaysAgo = now.getTime() - 7 * 24 * 3600 * 1000;
+  const groups = { Hoje: [], "Últimos 7 dias": [], Anteriores: [] };
+  items.forEach((it) => {
+    const dt = new Date(it.created_at);
+    if (dt.toDateString() === todayStr) groups["Hoje"].push(it);
+    else if (dt.getTime() >= sevenDaysAgo) groups["Últimos 7 dias"].push(it);
+    else groups["Anteriores"].push(it);
+  });
+  return Object.entries(groups).filter(([, list]) => list.length > 0);
+}
+
+/* === HISTÓRICO ESTILO CHATGPT — AGENTE GRAPHRAG === */
+async function loadChatHistory(filterQuery = "") {
+  const box = $("#chat-history-list");
+  if (!box) return;
+  if (!state.user) {
+    box.innerHTML = '<p class="muted history-empty">Faça login para salvar e retomar suas consultas.</p>';
+    return;
+  }
+  try {
+    const qs = new URLSearchParams({ limit: "60", summary: "true" });
+    if (filterQuery.trim()) qs.set("q", filterQuery.trim());
+    const data = await api(`/api/chats?${qs.toString()}`);
+    state.chatHistory = data.chats || [];
+    renderChatHistory();
+  } catch {
+    box.innerHTML = '<p class="muted history-empty">Não foi possível carregar o histórico.</p>';
+  }
+}
+
+function renderChatHistory() {
+  const box = $("#chat-history-list");
+  if (!box) return;
+  if (!state.user) {
+    box.innerHTML = '<p class="muted history-empty">Faça login para salvar e retomar suas consultas.</p>';
+    return;
+  }
+  if (!state.chatHistory.length) {
+    box.innerHTML = '<p class="muted history-empty">Nenhuma consulta salva ainda. Suas perguntas aparecerão aqui.</p>';
+    return;
+  }
+  const grouped = groupHistoryByDate(state.chatHistory);
+  box.innerHTML = grouped
+    .map(
+      ([label, list]) => `
+      <div>
+        <div class="history-group-title">${esc(label)}</div>
+        ${list
+          .map((c) => {
+            const active = c.id === state.activeChatId ? "active" : "";
+            const dt = new Date(c.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            return `
+              <div class="history-entry ${active}" onclick="openSavedChat('${esc(c.id)}')" role="button" tabindex="0">
+                <div class="history-entry-main">
+                  <div class="history-entry-title">${esc(c.pergunta)}</div>
+                  <div class="history-entry-meta">
+                    <span>${esc(c.edicao)}</span>
+                    <span>•</span>
+                    <span>${dt}</span>
+                    ${c.fontes_count ? `<span>• ${c.fontes_count} fontes</span>` : ""}
+                  </div>
+                </div>
+                <button type="button" class="history-del-btn" title="Excluir do histórico" onclick="event.stopPropagation(); deleteSavedChat('${esc(c.id)}')">🗑️</button>
+              </div>`;
+          })
+          .join("")}
+      </div>`
+    )
+    .join("");
+}
+
+window.openSavedChat = async function openSavedChat(chatId) {
+  switchTab("chat");
+  const feed = $("#chat-feed");
+  feed.innerHTML = '<div class="chat-msg assistant"><div class="msg-meta">Carregando consulta salva...</div><div class="msg-body">Restaurando resposta, fontes oficiais e grafo de conhecimento (sem consumir cota)...</div></div>';
+  try {
+    const item = await api(`/api/chats/${encodeURIComponent(chatId)}`);
+    state.activeChatId = item.id;
+    renderChatHistory();
+    feed.innerHTML = "";
+    const dt = new Date(item.created_at).toLocaleString("pt-BR");
+    appendChatMessage("user", esc(item.pergunta), `Você • Edição ${item.edicao} • ${dt}`);
+    const resp = item.resposta || {};
+    const tags = [{ text: "Restaurado do histórico (0 cota)" }];
+    if (resp.edicoes_consultadas?.length) tags.push({ text: `Edição: ${resp.edicoes_consultadas.join(", ")}` });
+    tags.push({ text: `${resp.fontes?.length || 0} fonte(s)` });
+    if (resp.alertas_vigencia?.length) tags.push({ text: `${resp.alertas_vigencia.length} alerta(s)`, warn: true });
+    const formattedHtml = buildAgentResponseHtml(item.pergunta, item.edicao, resp, item.created_at);
+    appendChatMessage("assistant", formattedHtml, "Vade Mecum Pro • Consulta Salva", tags);
+    $("#chat-input").value = "";
+    $("#chat-input").focus();
+  } catch (err) {
+    feed.innerHTML = `<div class="chat-msg assistant"><div class="msg-meta">Erro</div><div class="msg-body" style="color:var(--err)">${esc(err.message)}</div></div>`;
+  }
+};
+
+window.deleteSavedChat = async function deleteSavedChat(chatId) {
+  try {
+    await api(`/api/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" });
+    state.chatHistory = state.chatHistory.filter((c) => c.id !== chatId);
+    if (state.activeChatId === chatId) startNewChat();
+    renderChatHistory();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+function startNewChat() {
+  state.activeChatId = null;
+  renderChatHistory();
+  const feed = $("#chat-feed");
+  feed.innerHTML = `
+    <div class="chat-msg assistant">
+      <div class="msg-meta">Vade Mecum Pro • Nova Consulta</div>
+      <div class="msg-body">
+        Digite sua pergunta jurídica abaixo. Cada resposta inclui <strong>links oficiais Planalto/LexML</strong>, <strong>grafo colorido com relações</strong> e botões para <strong>copiar ou exportar em PDF</strong>.
+      </div>
+    </div>`;
+  $("#chat-input")?.focus();
+}
+
+$("#btn-new-chat")?.addEventListener("click", startNewChat);
+$("#btn-toggle-chat-hist")?.addEventListener("click", () => {
+  $("#chat-workspace")?.classList.toggle("history-collapsed");
+});
+$("#btn-open-chat-hist")?.addEventListener("click", () => {
+  $("#chat-workspace")?.classList.toggle("history-collapsed");
+});
+let chatFilterTimer = null;
+$("#chat-history-filter")?.addEventListener("input", (e) => {
+  clearTimeout(chatFilterTimer);
+  chatFilterTimer = setTimeout(() => loadChatHistory(e.target.value), 220);
+});
 
 $$(".chip").forEach((chip) => {
   chip.addEventListener("click", () => {
@@ -835,11 +1351,12 @@ $("#chat-form").addEventListener("submit", async (e) => {
     tags.push({ text: `${resp.fontes?.length || 0} fonte(s)` });
     if (resp.alertas_vigencia?.length) tags.push({ text: `${resp.alertas_vigencia.length} alerta(s)`, warn: true });
     loadingMsg.remove();
-    const formattedHtml =
-      `<div class="md-content">${renderMarkdown(resp.answer)}</div>` +
-      renderSourcesSection(resp.fontes) +
-      renderInlineGraphSection(resp.grafo_conexoes);
+    const formattedHtml = buildAgentResponseHtml(pergunta, state.activeEdition, resp);
     appendChatMessage("assistant", formattedHtml, "Vade Mecum Pro • Resposta Verificada", tags);
+    if (resp.chat_id) {
+      state.activeChatId = resp.chat_id;
+      loadChatHistory($("#chat-history-filter")?.value || "");
+    }
   } catch (err) {
     loadingMsg.remove();
     if (err.status === 401) {
@@ -861,7 +1378,181 @@ $("#chat-form").addEventListener("submit", async (e) => {
 
 window.switchTabFromInline = (tab) => switchTab(tab);
 
-/* === TAB 2: BUSCA HÍBRIDA === */
+/* === TAB 2: BUSCA HÍBRIDA + HISTÓRICO ESTILO CHATGPT === */
+function renderSearchResults(data, opts = {}) {
+  const resultsEl = $("#search-results");
+  const metaEl = $("#search-meta");
+  metaEl.classList.remove("hidden");
+  const rerunBtn = opts.fromHistory
+    ? `<button type="button" class="btn btn-secondary btn-sm" onclick="rerunActiveSearch()">🔄 Reexecutar na edição atual</button>`
+    : "";
+  const originTag = opts.fromHistory && opts.createdAt
+    ? `<span>• <strong>Restaurado do histórico</strong> (${new Date(opts.createdAt).toLocaleString("pt-BR")})</span>`
+    : "";
+  metaEl.innerHTML = `
+    <div>
+      Intenção: <strong>${esc(data.intent)}</strong> • Pesos: Léxico <strong>${data.weights?.lexical ?? "-"}</strong> / Semântico <strong>${data.weights?.semantic ?? "-"}</strong> • Encontrados: <strong>${data.total}</strong> ${originTag}
+    </div>
+    ${rerunBtn}`;
+
+  if (!data.hits?.length) {
+    resultsEl.innerHTML = '<p class="muted">Nenhum dispositivo encontrado.</p>';
+    return;
+  }
+  resultsEl.innerHTML = data.hits
+    .map((h) => {
+      const isRev = h.status === "REVOGADO" || h.status === "VETADO";
+      const remHtml = (h.remissoes || []).length
+        ? h.remissoes.map((r) => `<div>• <strong>${esc(r.rotulo)}</strong></div>`).join("")
+        : '<span class="muted">Nenhuma remissão direta</span>';
+      const sumHtml = (h.sumulas || []).length
+        ? h.sumulas.map((s) => `<div>• <strong>${esc(s.id_sumula)}</strong>: ${esc(s.enunciado)}</div>`).join("")
+        : '<span class="muted">Nenhuma súmula vinculada</span>';
+      return `
+      <article class="hit-card">
+        <div class="hit-head">
+          <div>
+            <div class="hit-title">${esc(h.norma_codigo)} — ${esc(h.rotulo)} <span class="badge ${isRev ? "rev" : "ok"}">${esc(h.status)}</span></div>
+            <div class="hit-urn">${esc(h.urn_fragmento)}</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary btn-sm" onclick="openInGraph('${esc(h.urn_fragmento)}')">Ver no Grafo</button>
+            <button class="btn btn-ghost btn-sm" onclick="openInDiff('${esc(h.urn_fragmento)}')">Diff Versões</button>
+          </div>
+        </div>
+        <div>${esc(h.texto_integral)}</div>
+        <div class="score-row">
+          <span>Score: <strong>${Number(h.score_final || 0).toFixed(4)}</strong></span>
+          <span>BM25: ${Number(h.score_lexico || 0).toFixed(4)}</span>
+          <span>Semântico: ${Number(h.score_semantico || 0).toFixed(4)}</span>
+          <span>Grafo: ${Number(h.score_grafo || 0).toFixed(4)}</span>
+          <span>Edição: ${esc(h.edicao)}</span>
+        </div>
+        <div class="hit-extra">
+          <div><strong>Remissões no Grafo</strong>${remHtml}</div>
+          <div><strong>Súmulas Vinculadas</strong>${sumHtml}</div>
+        </div>
+      </article>`;
+    })
+    .join("");
+}
+
+async function loadSearchHistory(filterQuery = "") {
+  const box = $("#search-history-list");
+  if (!box) return;
+  if (!state.user) {
+    box.innerHTML = '<p class="muted history-empty">Faça login para salvar e retomar suas buscas híbridas.</p>';
+    return;
+  }
+  try {
+    const qs = new URLSearchParams({ limit: "60" });
+    if (filterQuery.trim()) qs.set("q", filterQuery.trim());
+    const data = await api(`/api/searches?${qs.toString()}`);
+    state.searchHistory = data.searches || [];
+    renderSearchHistory();
+  } catch {
+    box.innerHTML = '<p class="muted history-empty">Não foi possível carregar o histórico de buscas.</p>';
+  }
+}
+
+function renderSearchHistory() {
+  const box = $("#search-history-list");
+  if (!box) return;
+  if (!state.user) {
+    box.innerHTML = '<p class="muted history-empty">Faça login para salvar e retomar suas buscas híbridas.</p>';
+    return;
+  }
+  if (!state.searchHistory.length) {
+    box.innerHTML = '<p class="muted history-empty">Nenhuma busca salva ainda. Suas buscas léxicas e semânticas aparecerão aqui.</p>';
+    return;
+  }
+  const grouped = groupHistoryByDate(state.searchHistory);
+  box.innerHTML = grouped
+    .map(
+      ([label, list]) => `
+      <div>
+        <div class="history-group-title">${esc(label)}</div>
+        ${list
+          .map((s) => {
+            const active = s.id === state.activeSearchId ? "active" : "";
+            const dt = new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            return `
+              <div class="history-entry ${active}" onclick="openSavedSearch('${esc(s.id)}')" role="button" tabindex="0">
+                <div class="history-entry-main">
+                  <div class="history-entry-title">${esc(s.query)}</div>
+                  <div class="history-entry-meta">
+                    <span>${esc(s.norma_codigo || "Todas")}</span>
+                    <span>•</span>
+                    <span>${s.total_hits} disp.</span>
+                    <span>•</span>
+                    <span>${dt}</span>
+                  </div>
+                </div>
+                <button type="button" class="history-del-btn" title="Excluir busca" onclick="event.stopPropagation(); deleteSavedSearch('${esc(s.id)}')">🗑️</button>
+              </div>`;
+          })
+          .join("")}
+      </div>`
+    )
+    .join("");
+}
+
+window.openSavedSearch = async function openSavedSearch(searchId) {
+  switchTab("search");
+  const resultsEl = $("#search-results");
+  resultsEl.innerHTML = '<p class="muted">Restaurando resultados salvos...</p>';
+  try {
+    const entry = await api(`/api/searches/${encodeURIComponent(searchId)}`);
+    state.activeSearchId = entry.id;
+    renderSearchHistory();
+    $("#search-query").value = entry.query || "";
+    $("#search-norma").value = entry.norma_codigo || "";
+    $("#search-revoked").checked = Boolean(entry.incluir_revogados);
+    renderSearchResults(entry.resultado || {}, { fromHistory: true, createdAt: entry.created_at });
+  } catch (err) {
+    resultsEl.innerHTML = `<div class="feedback err">${esc(err.message)}</div>`;
+  }
+};
+
+window.deleteSavedSearch = async function deleteSavedSearch(searchId) {
+  try {
+    await api(`/api/searches/${encodeURIComponent(searchId)}`, { method: "DELETE" });
+    state.searchHistory = state.searchHistory.filter((s) => s.id !== searchId);
+    if (state.activeSearchId === searchId) startNewSearch();
+    renderSearchHistory();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+window.rerunActiveSearch = function rerunActiveSearch() {
+  $("#search-form")?.requestSubmit();
+};
+
+function startNewSearch() {
+  state.activeSearchId = null;
+  renderSearchHistory();
+  $("#search-query").value = "";
+  $("#search-norma").value = "";
+  $("#search-revoked").checked = false;
+  $("#search-meta").classList.add("hidden");
+  $("#search-results").innerHTML = "";
+  $("#search-query")?.focus();
+}
+
+$("#btn-new-search")?.addEventListener("click", startNewSearch);
+$("#btn-toggle-search-hist")?.addEventListener("click", () => {
+  $("#search-workspace")?.classList.toggle("history-collapsed");
+});
+$("#btn-open-search-hist")?.addEventListener("click", () => {
+  $("#search-workspace")?.classList.toggle("history-collapsed");
+});
+let searchFilterTimer = null;
+$("#search-history-filter")?.addEventListener("input", (e) => {
+  clearTimeout(searchFilterTimer);
+  searchFilterTimer = setTimeout(() => loadSearchHistory(e.target.value), 220);
+});
+
 $("#search-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const query = $("#search-query").value.trim();
@@ -877,48 +1568,11 @@ $("#search-form").addEventListener("submit", async (e) => {
       method: "POST",
       body: JSON.stringify({ query, edicao: state.activeEdition, norma_codigo, incluir_revogados, top_k: 8 }),
     });
-    metaEl.classList.remove("hidden");
-    metaEl.innerHTML = `Intenção: <strong>${esc(data.intent)}</strong> • Pesos: Léxico <strong>${data.weights.lexical}</strong> / Semântico <strong>${data.weights.semantic}</strong> • Encontrados: <strong>${data.total}</strong>`;
-    if (!data.hits.length) {
-      resultsEl.innerHTML = '<p class="muted">Nenhum dispositivo encontrado.</p>';
-      return;
+    renderSearchResults(data, { fromHistory: false });
+    if (data.search_id) {
+      state.activeSearchId = data.search_id;
+      loadSearchHistory($("#search-history-filter")?.value || "");
     }
-    resultsEl.innerHTML = data.hits
-      .map((h) => {
-        const isRev = h.status === "REVOGADO" || h.status === "VETADO";
-        const remHtml = (h.remissoes || []).length
-          ? h.remissoes.map((r) => `<div>• <strong>${esc(r.rotulo)}</strong></div>`).join("")
-          : '<span class="muted">Nenhuma remissão direta</span>';
-        const sumHtml = (h.sumulas || []).length
-          ? h.sumulas.map((s) => `<div>• <strong>${esc(s.id_sumula)}</strong>: ${esc(s.enunciado)}</div>`).join("")
-          : '<span class="muted">Nenhuma súmula vinculada</span>';
-        return `
-        <article class="hit-card">
-          <div class="hit-head">
-            <div>
-              <div class="hit-title">${esc(h.norma_codigo)} — ${esc(h.rotulo)} <span class="badge ${isRev ? "rev" : "ok"}">${esc(h.status)}</span></div>
-              <div class="hit-urn">${esc(h.urn_fragmento)}</div>
-            </div>
-            <div class="btn-group">
-              <button class="btn btn-secondary btn-sm" onclick="openInGraph('${esc(h.urn_fragmento)}')">Ver no Grafo</button>
-              <button class="btn btn-ghost btn-sm" onclick="openInDiff('${esc(h.urn_fragmento)}')">Diff Versões</button>
-            </div>
-          </div>
-          <div>${esc(h.texto_integral)}</div>
-          <div class="score-row">
-            <span>Score: <strong>${h.score_final.toFixed(4)}</strong></span>
-            <span>BM25: ${h.score_lexico.toFixed(4)}</span>
-            <span>Semântico: ${h.score_semantico.toFixed(4)}</span>
-            <span>Grafo: ${h.score_grafo.toFixed(4)}</span>
-            <span>Edição: ${esc(h.edicao)}</span>
-          </div>
-          <div class="hit-extra">
-            <div><strong>Remissões no Grafo</strong>${remHtml}</div>
-            <div><strong>Súmulas Vinculadas</strong>${sumHtml}</div>
-          </div>
-        </article>`;
-      })
-      .join("");
   } catch (err) {
     resultsEl.innerHTML = `<div class="feedback err">${esc(err.message)}</div>`;
   }
@@ -1069,7 +1723,7 @@ async function loadUserChats() {
   const box = $("#user-chat-history");
   if (!state.user) return;
   try {
-    const data = await api("/api/chats?limit=15");
+    const data = await api("/api/chats?limit=25&summary=true");
     const chats = data.chats || [];
     if (!chats.length) {
       box.innerHTML = '<p class="muted">Nenhuma consulta salva ainda.</p>';
@@ -1083,7 +1737,7 @@ async function loadUserChats() {
           <strong>${esc(c.pergunta)}</strong>
           <div class="hint">Edição ${esc(c.edicao)} • ${new Date(c.created_at).toLocaleString("pt-BR")}</div>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="reuseHistoryPrompt('${esc(c.pergunta).replaceAll("'", "\\'")}')">Reabrir</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openSavedChat('${esc(c.id)}')">Reabrir</button>
       </div>`
       )
       .join("");
@@ -1092,10 +1746,6 @@ async function loadUserChats() {
   }
 }
 
-window.reuseHistoryPrompt = (q) => {
-  $("#chat-input").value = q;
-  switchTab("chat");
-};
 $("#btn-refresh-chats")?.addEventListener("click", loadUserChats);
 
 /* === TAB 6: PAINEL ADMINISTRATIVO === */
@@ -1132,6 +1782,11 @@ async function loadAdminConfig() {
     const aBadge = $("#cfg-asaas-badge");
     aBadge.className = `badge ${cfg.asaas_api_key_configured ? "ok" : "rev"}`;
     aBadge.textContent = cfg.asaas_api_key_configured ? cfg.asaas_api_key_masked : "Não configurada";
+
+    const admBadge = $("#admin-exclusive-badge");
+    if (admBadge && cfg.admin_email) {
+      admBadge.textContent = `Acesso exclusivo: ${cfg.admin_email}`;
+    }
   } catch {
     // usuário sem role admin
   }
@@ -1148,11 +1803,12 @@ async function loadAdminUsers() {
     }
     wrap.innerHTML = `
       <table class="users-table">
-        <thead><tr><th>Usuário</th><th>Plano</th><th>Papel</th><th>Mês</th></tr></thead>
+        <thead><tr><th>Usuário</th><th>Plano</th><th>Perfil</th><th>Status</th><th>Mês</th></tr></thead>
         <tbody>
           ${users
-            .map(
-              (u) => `
+            .map((u) => {
+              const isAdm = u.role === "admin";
+              return `
             <tr>
               <td><strong>${esc(u.nome)}</strong><div class="hint">${esc(u.email)}</div></td>
               <td>
@@ -1163,14 +1819,18 @@ async function loadAdminUsers() {
                 </select>
               </td>
               <td>
-                <select class="select" style="padding:4px 6px;font-size:12px;" onchange="adminSetUser('${esc(u.id)}', {role: this.value})">
-                  <option value="user" ${u.role === "user" ? "selected" : ""}>user</option>
-                  <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
-                </select>
+                <span class="badge ${isAdm ? "ok" : ""}">${isAdm ? "Admin Exclusivo" : "Usuário"}</span>
+              </td>
+              <td>
+                ${
+                  isAdm
+                    ? '<span class="badge ok">Ativo</span>'
+                    : `<button type="button" class="btn btn-ghost btn-sm" onclick="adminSetUser('${esc(u.id)}', {is_active: ${!u.is_active}})">${u.is_active ? "Ativo" : "Suspenso"}</button>`
+                }
               </td>
               <td>${u.consultas_mes || 0}</td>
-            </tr>`
-            )
+            </tr>`;
+            })
             .join("")}
         </tbody>
       </table>`;
@@ -1187,7 +1847,7 @@ window.adminSetUser = async (uid, patch) => {
       body: JSON.stringify(patch),
     });
     setFeedback(fb, "Usuário atualizado com sucesso.", true);
-    await refreshAuth();
+    await Promise.all([loadAdminUsers(), refreshAuth()]);
   } catch (err) {
     setFeedback(fb, err.message, false);
   }
@@ -1455,7 +2115,7 @@ $("#admin-ingest-form").addEventListener("submit", async (e) => {
   if (planParam && ["pro", "premium"].includes(planParam) && state.user) {
     switchTab("account");
   }
-  if (window.location.pathname.endsWith("/admin") && (state.user?.role === "admin" || !state.requireAuth)) {
+  if (window.location.pathname.endsWith("/admin") && isExclusiveAdmin()) {
     switchTab("admin");
   }
 })();

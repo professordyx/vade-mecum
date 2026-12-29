@@ -33,6 +33,7 @@ ENV_KEY_MAP = {
     "asaas_env": "ASAAS_ENV",
     "asaas_webhook_token": "ASAAS_WEBHOOK_TOKEN",
     "public_base_url": "PUBLIC_BASE_URL",
+    "admin_email": "ADMIN_EMAIL",
 }
 
 
@@ -66,6 +67,7 @@ class AdminConfigPublic(BaseModel):
     asaas_env: str = "sandbox"
     asaas_webhook_token_configured: bool = False
     public_base_url: str = "https://vade-mecum.pro"
+    admin_email: str = "diocelio@bluestars.com.br"
     env_file: str = ".env"
 
 
@@ -151,6 +153,7 @@ class RuntimeConfigManager:
             asaas_env=settings.asaas_env,
             asaas_webhook_token_configured=bool(settings.asaas_webhook_token.strip()),
             public_base_url=settings.public_base_url,
+            admin_email=settings.admin_email.strip().lower(),
             env_file=str(self.env_path),
         )
 

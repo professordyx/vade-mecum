@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     public_base_url: str = Field(default="https://vade-mecum.pro")
 
     # SaaS Auth & Pagamentos (Asaas + Google OAuth)
+    admin_email: str = Field(
+        default="diocelio@bluestars.com.br",
+        description="E-mail exclusivo com permissão de administrador do sistema",
+    )
     jwt_secret: str = Field(default="vade-mecum-dev-secret-troque-em-producao")
     google_client_id: str = Field(default="")
     asaas_api_key: str = Field(default="")

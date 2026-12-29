@@ -43,20 +43,7 @@ def test_multiuser_auth_role_guard_and_asaas_webhook(tmp_path: Path):
     # 2. Sem login, /api/admin/config retorna 401
     assert client.get("/api/admin/config").status_code == 401
 
-    # 3. Primeiro usuário cadastrado vira admin automaticamente
-    r_adm = client.post(
-        "/api/auth/register",
-        json={"nome": "Admin Chefe", "email": "admin@vade-mecum.pro", "password": "senha123"},
-    )
-    assert r_adm.status_code == 200
-    assert r_adm.json()["user"]["role"] == "admin"
-    assert client.get("/api/admin/config").status_code == 200
-
-    # Logout do admin
-    assert client.post("/api/auth/logout").status_code == 200
-    assert client.get("/api/admin/config").status_code == 401
-
-    # 4. Segundo usuário cadastrado é 'user' no plano 'free' (2 consultas/dia) e NÃO acessa /api/admin
+    # 3. Primeiro usuário comum cadastrado NÃO vira admin (trava exclusiva para diocelio@bluestars.com.br)
     r_usr = client.post(
         "/api/auth/register",
         json={"nome": "Dra. Ana", "email": "ana@adv.br", "password": "senha123"},
@@ -64,12 +51,88 @@ def test_multiuser_auth_role_guard_and_asaas_webhook(tmp_path: Path):
     assert r_usr.status_code == 200
     user_data = r_usr.json()["user"]
     assert user_data["role"] == "user"
+    assert user_data["is_admin"] is False
     assert user_data["plan_tier"] == "free"
     assert r_usr.json()["quota"]["limit"] == 2
     assert client.get("/api/admin/config").status_code == 403
 
-    # 5. Valida motor de cotas Freemium (2/dia): 1ª e 2ª OK, 3ª bloqueada!
+    # Logout da usuária comum
+    assert client.post("/api/auth/logout").status_code == 200
+    assert client.get("/api/admin/config").status_code == 401
+
+    # 4. Administrador exclusivo (diocelio@bluestars.com.br) recebe acesso admin automaticamente
+    r_adm = client.post(
+        "/api/auth/register",
+        json={
+            "nome": "Diocélio Dornela Goulart",
+            "email": "diocelio@bluestars.com.br",
+            "password": "senha123",
+        },
+    )
+    assert r_adm.status_code == 200
+    assert r_adm.json()["user"]["role"] == "admin"
+    assert r_adm.json()["user"]["is_admin"] is True
+    cfg_resp = client.get("/api/admin/config")
+    assert cfg_resp.status_code == 200
+    assert cfg_resp.json()["admin_email"] == "diocelio@bluestars.com.br"
+
+    # Tentativa de promover outro usuário a admin é bloqueada com 403
+    r_promote = client.patch(
+        f"/api/admin/users/{user_data['id']}",
+        json={"role": "admin"},
+    )
+    assert r_promote.status_code == 403
+
+    # Carrega demo como admin para testar histórico de buscas híbridas + histórico de chats
+    assert client.post("/api/admin/load-demo").status_code == 200
+
+    # Logout do admin e login como Dra. Ana para testar cotas, histórico e webhook
+    assert client.post("/api/auth/logout").status_code == 200
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "ana@adv.br", "password": "senha123"},
+        ).status_code
+        == 200
+    )
+
+    # 4b. Histórico de busca híbrida (salva automaticamente, lista, reabre e deleta)
+    r_srch = client.post(
+        "/api/search",
+        json={"query": "split payment IBS", "edicao": "live", "top_k": 5},
+    )
+    assert r_srch.status_code == 200
+    search_id = r_srch.json().get("search_id")
+    assert search_id
+    r_slist = client.get("/api/searches")
+    assert r_slist.status_code == 200
+    assert len(r_slist.json()["searches"]) == 1
+    r_sget = client.get(f"/api/searches/{search_id}")
+    assert r_sget.status_code == 200
+    assert r_sget.json()["query"] == "split payment IBS"
+    assert len(r_sget.json()["resultado"]["hits"]) >= 1
+    assert client.delete(f"/api/searches/{search_id}").status_code == 200
+    assert client.get("/api/searches").json()["searches"] == []
+
+    # 4c. Histórico de chats (salva, lista resumo, reabre completo sem gastar cota e deleta)
     db = SaaSDatabase(db_path)
+    chat_id = db.save_chat_entry(
+        user_data["id"],
+        "v2027.1-fev",
+        "Qual o prazo do art. 173 do CTN?",
+        {"answer": "Prazo decadencial de 5 anos.", "fontes": [], "grafo_conexoes": {}},
+    )
+    r_clist = client.get("/api/chats?summary=true")
+    assert r_clist.status_code == 200
+    assert len(r_clist.json()["chats"]) == 1
+    assert r_clist.json()["chats"][0]["id"] == chat_id
+    r_cget = client.get(f"/api/chats/{chat_id}")
+    assert r_cget.status_code == 200
+    assert r_cget.json()["resposta"]["answer"] == "Prazo decadencial de 5 anos."
+    assert client.delete(f"/api/chats/{chat_id}").status_code == 200
+    assert client.get("/api/chats").json()["chats"] == []
+
+    # 5. Valida motor de cotas Freemium (2/dia): 1ª e 2ª OK, 3ª bloqueada!
     u_row = db.get_user_by_id(user_data["id"])
     assert u_row is not None
     q1 = db.check_and_record_ask(u_row, "v2027.1-fev", "Pergunta 1")
