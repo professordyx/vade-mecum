@@ -42,9 +42,11 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     assert "Vade Mecum Pro" in res_home.text
     assert "Painel Admin" in res_home.text
     assert 'href="static/favicon.svg?v=1"' in res_home.text
-    assert 'href="static/theme.css?v=7"' in res_home.text
-    assert 'href="static/styles.css?v=7"' in res_home.text
-    assert 'src="static/app.js?v=7"' in res_home.text
+    assert 'href="static/theme.css?v=8"' in res_home.text
+    assert 'href="static/styles.css?v=8"' in res_home.text
+    assert 'src="static/app.js?v=8"' in res_home.text
+    assert 'id="btn-sub-pro" data-sub-btn disabled' in res_home.text
+    assert 'id="btn-sub-premium" data-sub-btn disabled' in res_home.text
     assert "Diocélio Dornela Goulart" in res_home.text
     assert "https://dioceliogoulart.com.br" in res_home.text
     assert "chat-history-pane" in res_home.text

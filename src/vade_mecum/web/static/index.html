@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#1B3248" />
   <link rel="icon" type="image/svg+xml" href="static/favicon.svg?v=1" />
   <link rel="shortcut icon" href="favicon.ico" />
-  <link rel="stylesheet" href="static/theme.css?v=7" />
-  <link rel="stylesheet" href="static/styles.css?v=7" />
+  <link rel="stylesheet" href="static/theme.css?v=8" />
+  <link rel="stylesheet" href="static/styles.css?v=8" />
 </head>
 <body>
   <!-- === MODAL DE AUTENTICAÇÃO (LOGIN / CADASTRO / GOOGLE) === -->
@@ -360,7 +360,16 @@
             <div class="form-two" style="max-width:560px;">
               <div class="form-row">
                 <label class="field-label">CPF ou CNPJ (obrigatório para gerar cobrança no Asaas)</label>
-                <input type="text" id="checkout-cpf" class="input" placeholder="000.000.000-00" />
+                <input
+                  type="text"
+                  id="checkout-cpf"
+                  class="input"
+                  placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                  inputmode="numeric"
+                  maxlength="18"
+                  autocomplete="off"
+                />
+                <small class="hint" id="checkout-cpf-hint">Preencha um CPF ou CNPJ válido para liberar os botões de assinatura.</small>
               </div>
               <div class="form-row">
                 <label class="field-label">Forma preferencial</label>
@@ -386,7 +395,7 @@
                 <h4>Plano PRO</h4>
                 <div class="app-plan-price">R$ 20 <span>/ mês</span></div>
                 <p>Até 100 consultas por mês, grafo completo, diff de edições e histórico salvo.</p>
-                <button type="button" class="btn btn-mint" onclick="startCheckout('pro')">Assinar PRO (R$ 20/mês)</button>
+                <button type="button" class="btn btn-mint" id="btn-sub-pro" data-sub-btn disabled title="Informe um CPF ou CNPJ válido acima para liberar" onclick="startCheckout('pro')">Assinar PRO (R$ 20/mês)</button>
               </div>
 
               <div class="app-plan-card">
@@ -394,7 +403,7 @@
                 <h4>Plano Premium</h4>
                 <div class="app-plan-price">R$ 50 <span>/ mês por usuário</span></div>
                 <p class="muted">Consultas ilimitadas (uso individual justo), até 2 sessões simultâneas e prioridade.</p>
-                <button type="button" class="btn btn-primary" onclick="startCheckout('premium')">Assinar Premium (R$ 50/mês)</button>
+                <button type="button" class="btn btn-primary" id="btn-sub-premium" data-sub-btn disabled title="Informe um CPF ou CNPJ válido acima para liberar" onclick="startCheckout('premium')">Assinar Premium (R$ 50/mês)</button>
               </div>
             </div>
 
@@ -685,6 +694,6 @@
     </main>
   </div>
 
-  <script src="static/app.js?v=7"></script>
+  <script src="static/app.js?v=8"></script>
 </body>
 </html>

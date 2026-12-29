@@ -1688,6 +1688,91 @@ $("#diff-form").addEventListener("submit", async (e) => {
 });
 
 /* === TAB 5: CONTA, CHECKOUT ASAAS & HISTÓRICO === */
+function isValidCpf(d) {
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(d[i]) * (10 - i);
+  let d1 = (sum * 10) % 11;
+  if (d1 === 10) d1 = 0;
+  if (d1 !== Number(d[9])) return false;
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += Number(d[i]) * (11 - i);
+  let d2 = (sum * 10) % 11;
+  if (d2 === 10) d2 = 0;
+  return d2 === Number(d[10]);
+}
+
+function isValidCnpj(d) {
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const calc = (base, weights) => {
+    const r = base.split("").reduce((acc, ch, idx) => acc + Number(ch) * weights[idx], 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  const d1 = calc(d.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  if (d1 !== Number(d[12])) return false;
+  const d2 = calc(d.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return d2 === Number(d[13]);
+}
+
+function formatCpfCnpj(raw) {
+  const d = String(raw || "").replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 11) {
+    return d
+      .replace(/^(\d{3})(\d)/, "$1.$2")
+      .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1-$2");
+  }
+  return d
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+function isValidCpfOrCnpj(raw) {
+  const d = String(raw || "").replace(/\D/g, "");
+  return isValidCpf(d) || isValidCnpj(d);
+}
+
+function updateCheckoutButtonsState() {
+  const input = $("#checkout-cpf");
+  const hint = $("#checkout-cpf-hint");
+  const btns = $$("[data-sub-btn]");
+  if (!input || !btns.length) return;
+
+  const digits = input.value.replace(/\D/g, "");
+  const valid = isValidCpfOrCnpj(digits);
+
+  btns.forEach((b) => {
+    b.disabled = !valid;
+    b.title = valid
+      ? "Clique para gerar sua assinatura mensal no Asaas"
+      : "Informe um CPF ou CNPJ válido acima para liberar";
+  });
+
+  if (!hint) return;
+  if (!digits.length) {
+    hint.textContent = "Preencha um CPF ou CNPJ válido para liberar os botões de assinatura.";
+    hint.style.color = "";
+  } else if (valid) {
+    hint.textContent = `✓ ${digits.length === 11 ? "CPF" : "CNPJ"} válido — você já pode clicar para assinar.`;
+    hint.style.color = "var(--ok)";
+  } else if (digits.length === 11 || digits.length === 14) {
+    hint.textContent = `${digits.length === 11 ? "CPF" : "CNPJ"} inválido — verifique os dígitos digitados.`;
+    hint.style.color = "var(--err)";
+  } else {
+    hint.textContent = `Digite os ${digits.length < 11 ? "11 dígitos do CPF" : "14 dígitos do CNPJ"} (${digits.length} digitados).`;
+    hint.style.color = "";
+  }
+}
+
+$("#checkout-cpf")?.addEventListener("input", (e) => {
+  e.target.value = formatCpfCnpj(e.target.value);
+  updateCheckoutButtonsState();
+});
+$("#checkout-cpf")?.addEventListener("blur", updateCheckoutButtonsState);
+updateCheckoutButtonsState();
+
 window.startCheckout = async function startCheckout(planTier) {
   const fb = $("#checkout-feedback");
   if (!state.user) {
@@ -1695,7 +1780,8 @@ window.startCheckout = async function startCheckout(planTier) {
     return;
   }
   const rawCpf = ($("#checkout-cpf").value || "").replace(/\D/g, "");
-  if (rawCpf.length !== 11 && rawCpf.length !== 14) {
+  if (!isValidCpfOrCnpj(rawCpf)) {
+    updateCheckoutButtonsState();
     setFeedback(fb, "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para gerar a assinatura no Asaas.", false);
     $("#checkout-cpf").focus();
     return;
