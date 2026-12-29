@@ -231,10 +231,25 @@ class RuntimeConfigManager:
             new_lines.append(f"{key}={val}")
 
         self.env_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.env_path.with_suffix(".env.tmp")
-        tmp.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+        content = "\n".join(new_lines) + "\n"
+        tmp = self.env_path.parent / f".{self.env_path.name}.tmp"
         try:
-            os.chmod(tmp, 0o600)
+            tmp.write_text(content, encoding="utf-8")
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+            tmp.replace(self.env_path)
         except OSError:
-            pass
-        tmp.replace(self.env_path)
+            # Em containers Docker com single-file bind mount (`./.env:/app/.env`),
+            # `rename()`/`replace()` lança EBUSY ([Errno 16] Device or resource busy).
+            # Nesse caso, escrevemos in-place diretamente no arquivo montado.
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self.env_path.write_text(content, encoding="utf-8")
+            try:
+                os.chmod(self.env_path, 0o600)
+            except OSError:
+                pass

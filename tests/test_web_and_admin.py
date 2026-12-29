@@ -78,6 +78,25 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     assert res_clear.json()["gemini_api_key_configured"] is False
 
 
+def test_admin_config_saves_inplace_on_docker_bind_mount_ebusy(tmp_path: Path, monkeypatch):
+    """Regressão: salvar GOOGLE_CLIENT_ID funciona mesmo quando Path.replace falha com EBUSY (Docker bind mount)."""
+    import errno
+
+    client, env_file = _make_client(tmp_path)
+    env_file.write_text("STORAGE_BACKEND=memory\nGOOGLE_CLIENT_ID=\n", encoding="utf-8")
+
+    def _raise_ebusy(self, target):
+        raise OSError(errno.EBUSY, "Device or resource busy")
+
+    monkeypatch.setattr(Path, "replace", _raise_ebusy)
+
+    gid = "1234567890-abcdefg.apps.googleusercontent.com"
+    res = client.put("/api/admin/config", json={"google_client_id": gid})
+    assert res.status_code == 200
+    assert res.json()["google_client_id"] == gid
+    assert f"GOOGLE_CLIENT_ID={gid}" in env_file.read_text(encoding="utf-8")
+
+
 def test_demo_load_hybrid_search_subgraph_and_diff(tmp_path: Path):
     client, _ = _make_client(tmp_path)
 

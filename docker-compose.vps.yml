@@ -46,6 +46,7 @@ services:
       STORAGE_BACKEND: ${STORAGE_BACKEND:-neo4j}
       ROOT_PATH: ${ROOT_PATH:-/vade-mecum}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://vade-mecum.pro}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-diocelio@bluestars.com.br}
       REQUIRE_AUTH: ${REQUIRE_AUTH:-true}
       JWT_SECRET: ${JWT_SECRET:-vade-mecum-troque-esta-chave-jwt-no-env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
