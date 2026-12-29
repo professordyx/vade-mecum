@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#1B3248" />
   <link rel="icon" type="image/svg+xml" href="static/favicon.svg?v=1" />
   <link rel="shortcut icon" href="favicon.ico" />
-  <link rel="stylesheet" href="static/theme.css?v=6" />
-  <link rel="stylesheet" href="static/styles.css?v=6" />
+  <link rel="stylesheet" href="static/theme.css?v=7" />
+  <link rel="stylesheet" href="static/styles.css?v=7" />
 </head>
 <body>
   <!-- === MODAL DE AUTENTICAÇÃO (LOGIN / CADASTRO / GOOGLE) === -->
@@ -359,15 +359,15 @@
             <h3>💳 Escolher ou Atualizar Plano (Pagamento Asaas — Pix / Cartão)</h3>
             <div class="form-two" style="max-width:560px;">
               <div class="form-row">
-                <label class="field-label">CPF ou CNPJ (recomendado para boleto/Pix Asaas)</label>
+                <label class="field-label">CPF ou CNPJ (obrigatório para gerar cobrança no Asaas)</label>
                 <input type="text" id="checkout-cpf" class="input" placeholder="000.000.000-00" />
               </div>
               <div class="form-row">
                 <label class="field-label">Forma preferencial</label>
                 <select id="checkout-billing" class="select">
-                  <option value="UNDEFINED">Pix ou Cartão (escolher na fatura)</option>
-                  <option value="PIX">Pix</option>
-                  <option value="CREDIT_CARD">Cartão de Crédito</option>
+                  <option value="UNDEFINED">Pix ou Cartão de Crédito (fatura segura Asaas)</option>
+                  <option value="PIX">Somente Pix</option>
+                  <option value="BOLETO">Boleto Bancário</option>
                 </select>
               </div>
             </div>
@@ -685,6 +685,6 @@
     </main>
   </div>
 
-  <script src="static/app.js?v=6"></script>
+  <script src="static/app.js?v=7"></script>
 </body>
 </html>

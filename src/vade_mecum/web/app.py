@@ -29,7 +29,7 @@ from vade_mecum.ingestion.fetcher import (
 from vade_mecum.ingestion.parser import parse_norma_html, parse_norma_text
 from vade_mecum.ingestion.sumulas import SumulasConnector, parse_sumulas_content
 from vade_mecum.models import EdicaoVadeMecum, NormaParseada
-from vade_mecum.saas.asaas import AsaasClient
+from vade_mecum.saas.asaas import AsaasAPIError, AsaasClient
 from vade_mecum.saas.auth import (
     create_jwt,
     decode_jwt,
@@ -129,7 +129,7 @@ class GoogleAuthRequest(BaseModel):
 class CheckoutRequest(BaseModel):
     plan_tier: Literal["pro", "premium"]
     cpf_cnpj: str = ""
-    billing_type: Literal["UNDEFINED", "PIX", "CREDIT_CARD"] = "UNDEFINED"
+    billing_type: Literal["UNDEFINED", "PIX", "BOLETO", "CREDIT_CARD"] = "UNDEFINED"
 
 
 class AdminUserUpdateRequest(BaseModel):
@@ -689,6 +689,8 @@ def create_app(
                 invoice_url=sub["invoice_url"],
             )
             return sub
+        except AsaasAPIError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Erro ao gerar assinatura no Asaas: {exc}") from exc
 

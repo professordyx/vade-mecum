@@ -1694,6 +1694,12 @@ window.startCheckout = async function startCheckout(planTier) {
     window.openAuthModal("register");
     return;
   }
+  const rawCpf = ($("#checkout-cpf").value || "").replace(/\D/g, "");
+  if (rawCpf.length !== 11 && rawCpf.length !== 14) {
+    setFeedback(fb, "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para gerar a assinatura no Asaas.", false);
+    $("#checkout-cpf").focus();
+    return;
+  }
   setFeedback(fb, `Gerando assinatura mensal ${planTier.toUpperCase()} no Asaas...`, true);
   try {
     const res = await api("/api/billing/checkout", {

@@ -1,13 +1,43 @@
-"""Integração com a API v3 do Asaas (Pix + Cartão de Crédito + Assinaturas Mensais + Webhook)."""
+"""Integração com a API v3 do Asaas (Pix + Cartão na fatura hospedada + Assinaturas Mensais + Webhook)."""
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import date, timedelta
 from typing import Any
 
 import httpx
 
 from vade_mecum.saas.database import PLANOS
+
+
+class AsaasAPIError(ValueError):
+    """Erro retornado pela API do Asaas com a descrição detalhada extraída do JSON."""
+
+
+def _extract_asaas_error(resp: httpx.Response) -> str:
+    with suppress(ValueError, KeyError, TypeError):
+        data = resp.json()
+        errors = data.get("errors")
+        if isinstance(errors, list) and errors:
+            msgs = [
+                str(e.get("description") or e.get("code") or e)
+                for e in errors
+                if isinstance(e, dict)
+            ]
+            if msgs:
+                return " | ".join(msgs)
+        if isinstance(data, dict) and data.get("message"):
+            return str(data["message"])
+    text = (resp.text or "").strip()
+    return text[:300] if text else f"HTTP {resp.status_code}"
+
+
+def _check_response(resp: httpx.Response, context: str) -> dict[str, Any]:
+    if resp.status_code >= 400:
+        detail = _extract_asaas_error(resp)
+        raise AsaasAPIError(f"Asaas ({context} — HTTP {resp.status_code}): {detail}")
+    return resp.json() if resp.content else {}
 
 
 class AsaasClient:
@@ -38,36 +68,79 @@ class AsaasClient:
         cpf_cnpj: str = "",
         existing_customer_id: str | None = None,
     ) -> str:
-        """Retorna customer_id existente ou cria cliente no Asaas."""
-        if existing_customer_id:
-            return existing_customer_id
+        """Retorna customer_id válido no ambiente ativo, atualizando CPF/CNPJ quando necessário."""
         if not self.api_key:
-            raise ValueError("ASAAS_API_KEY não configurada no Painel Administrativo.")
+            raise AsaasAPIError("ASAAS_API_KEY não configurada no Painel Administrativo.")
+
+        clean_doc = "".join(ch for ch in cpf_cnpj if ch.isdigit())
+        if clean_doc and len(clean_doc) not in {11, 14}:
+            raise AsaasAPIError("CPF ou CNPJ inválido: informe 11 dígitos (CPF) ou 14 dígitos (CNPJ).")
 
         with httpx.Client(timeout=self.timeout) as client:
-            # Tenta localizar por e-mail antes de criar duplicado
-            resp_find = client.get(
-                f"{self.base_url}/customers",
-                headers=self._headers(),
-                params={"email": email},
-            )
-            if resp_find.status_code == 200:
-                items = resp_find.json().get("data") or []
-                if items:
-                    return str(items[0]["id"])
+            customer_obj: dict[str, Any] | None = None
 
-            payload: dict[str, Any] = {"name": nome, "email": email}
-            clean_doc = "".join(ch for ch in cpf_cnpj if ch.isdigit())
-            if clean_doc:
-                payload["cpfCnpj"] = clean_doc
+            # 1. Valida customer_id já salvo (evita falha ao trocar Sandbox <-> Produção)
+            if existing_customer_id:
+                r_get = client.get(
+                    f"{self.base_url}/customers/{existing_customer_id}",
+                    headers=self._headers(),
+                )
+                if r_get.status_code == 200:
+                    data = r_get.json()
+                    if not data.get("deleted"):
+                        customer_obj = data
 
+            # 2. Se não encontrado, procura por e-mail no ambiente ativo
+            if customer_obj is None:
+                resp_find = client.get(
+                    f"{self.base_url}/customers",
+                    headers=self._headers(),
+                    params={"email": email},
+                )
+                if resp_find.status_code == 200:
+                    items = [
+                        it for it in (resp_find.json().get("data") or []) if not it.get("deleted")
+                    ]
+                    if items:
+                        customer_obj = items[0]
+
+            # 3. Se já existe no Asaas, garante que o CPF/CNPJ está preenchido/atualizado
+            if customer_obj is not None:
+                cid = str(customer_obj["id"])
+                existing_doc = "".join(
+                    ch for ch in str(customer_obj.get("cpfCnpj") or "") if ch.isdigit()
+                )
+                if clean_doc and clean_doc != existing_doc:
+                    r_upd = client.put(
+                        f"{self.base_url}/customers/{cid}",
+                        headers=self._headers(),
+                        json={"name": nome, "email": email, "cpfCnpj": clean_doc},
+                    )
+                    _check_response(r_upd, "atualizar CPF/CNPJ do cliente")
+                elif not existing_doc and not clean_doc:
+                    raise AsaasAPIError(
+                        "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para gerar a assinatura no Asaas."
+                    )
+                return cid
+
+            # 4. Cria novo cliente no Asaas (exige CPF/CNPJ para emissão de assinaturas)
+            if not clean_doc:
+                raise AsaasAPIError(
+                    "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para gerar a assinatura no Asaas."
+                )
+
+            payload: dict[str, Any] = {
+                "name": nome,
+                "email": email,
+                "cpfCnpj": clean_doc,
+            }
             resp = client.post(
                 f"{self.base_url}/customers",
                 headers=self._headers(),
                 json=payload,
             )
-            resp.raise_for_status()
-            return str(resp.json()["id"])
+            created = _check_response(resp, "criar cliente")
+            return str(created["id"])
 
     def create_monthly_subscription(
         self,
@@ -77,15 +150,23 @@ class AsaasClient:
         user_id: str,
         billing_type: str = "UNDEFINED",
     ) -> dict[str, Any]:
-        """Cria assinatura mensal recorrente no Asaas (UNDEFINED permite Pix, Cartão ou Boleto na fatura)."""
+        """Cria assinatura mensal recorrente no Asaas com fatura hospedada (Pix/Cartão/Boleto)."""
         if plan_tier not in {"pro", "premium"}:
-            raise ValueError("Plano inválido para cobrança (use 'pro' ou 'premium').")
+            raise AsaasAPIError("Plano inválido para cobrança (use 'pro' ou 'premium').")
         spec = PLANOS[plan_tier]
         next_due = (date.today() + timedelta(days=1)).isoformat()
 
+        # No Asaas v3, CREDIT_CARD direto em /subscriptions exige dados brutos do cartão + remoteIp.
+        # Para checkout hospedado seguro (invoiceUrl) onde o cliente paga com Cartão ou Pix, usa-se UNDEFINED.
+        effective_billing = (
+            "UNDEFINED" if billing_type == "CREDIT_CARD" else billing_type
+        )
+        if effective_billing not in {"UNDEFINED", "PIX", "BOLETO"}:
+            effective_billing = "UNDEFINED"
+
         payload = {
             "customer": customer_id,
-            "billingType": billing_type,
+            "billingType": effective_billing,
             "value": spec.preco_brl,
             "nextDueDate": next_due,
             "cycle": "MONTHLY",
@@ -98,8 +179,7 @@ class AsaasClient:
                 headers=self._headers(),
                 json=payload,
             )
-            resp.raise_for_status()
-            sub = resp.json()
+            sub = _check_response(resp, "criar assinatura")
             sub_id = str(sub["id"])
 
             # Busca a primeira cobrança gerada pela assinatura para obter a URL de pagamento (Pix/Cartão)
@@ -119,5 +199,6 @@ class AsaasClient:
                 "status": str(sub.get("status") or "ACTIVE"),
                 "value": spec.preco_brl,
                 "plan_tier": plan_tier,
+                "billing_type": effective_billing,
                 "invoice_url": invoice_url,
             }
