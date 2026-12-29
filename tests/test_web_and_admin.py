@@ -30,13 +30,18 @@ def test_web_ui_and_admin_api_key_masking(tmp_path: Path):
     assert res_landing.status_code == 200
     assert "Vade Mecum Pro" in res_landing.text
     assert 'href="static/landing.css?v=5"' in res_landing.text
+    assert 'href="static/favicon.svg?v=1"' in res_landing.text
     assert "Diocélio Dornela Goulart" in res_landing.text
     assert "https://dioceliogoulart.com.br" in res_landing.text
+
+    res_fav = client.get("/favicon.ico")
+    assert res_fav.status_code == 200
 
     res_home = client.get("/app")
     assert res_home.status_code == 200
     assert "Vade Mecum Pro" in res_home.text
     assert "Painel Admin" in res_home.text
+    assert 'href="static/favicon.svg?v=1"' in res_home.text
     assert 'href="static/theme.css?v=6"' in res_home.text
     assert 'href="static/styles.css?v=6"' in res_home.text
     assert 'src="static/app.js?v=6"' in res_home.text

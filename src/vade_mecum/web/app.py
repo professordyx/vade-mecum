@@ -452,6 +452,13 @@ def create_app(
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def serve_favicon() -> FileResponse:
+        ico = STATIC_DIR / "favicon.ico"
+        if ico.exists():
+            return FileResponse(ico, media_type="image/x-icon")
+        return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+
     @app.get("/", include_in_schema=False)
     def serve_landing() -> FileResponse:
         landing = STATIC_DIR / "landing.html"
