@@ -46,15 +46,21 @@ RE_AGRUPADOR = re.compile(
     re.IGNORECASE,
 )
 
-# Ex.: "Art. 1º", "Art. 156-A.", "Art. 1.042.", "Art. 10 "
+# Ex.: "Art. 1º", "Art. 156-A.", "Art. 1.042.", "Art. 10 ", "Art. 1º-A."
 RE_ARTIGO = re.compile(
-    r"^Art\.?\s*(\d+(?:\.\d+)?(?:\-[A-Za-z]+)?)[º°o]?(?:\s*[\.\-–—]\s*|\s+)(.*)$",
+    r"^Art\.?\s*(\d+(?:\.\d+)?)(?:\s*(?:[º°]|(?-i:o)\b))?(?:\s*[\-–—]\s*([A-Za-z]+))?(?:\s*[\.\-–—]\s*|\s+)(.*)$",
     re.IGNORECASE,
 )
 
-# Ex.: "§ 1º Texto", "§ 2º-A Texto", "Parágrafo único. Texto"
+# Ex.: "§ 1º Texto", "§ 2º-A Texto", "§ 4º-A. Texto", "Parágrafo único. Texto"
 RE_PARAGRAFO = re.compile(
-    r"^(?:(Par[áa]grafo\s+[úu]nico)|§\s*(\d+(?:\-[A-Za-z]+)?)[º°o]?)\s*[\.\-–—]?\s*(.*)$",
+    r"^(?:(Par[áa]grafo\s+[úu]nico)|§\s*(\d+)(?:\s*(?:[º°]|(?-i:o)\b))?(?:\s*[\-–—]\s*([A-Za-z]+))?)\s*[\.\-–—]?\s*(.*)$",
+    re.IGNORECASE,
+)
+
+# Ex.: "Pena – reclusão, de 10 (dez) a 18 (dezoito) anos, e multa.", "Pena - detenção...", "Pena Detenção..."
+RE_PENA = re.compile(
+    r"^Penas?\s*(?:[\-–—:]\s*|\s+(?:reclus[ãa]o|deten[çc][ãa]o|pris[ãa]o|multa|a\s+mesma|as\s+mesmas|de\s+reclus[ãa]o|de\s+deten[çc][ãa]o|de\s+pris[ãa]o|de\s+multa)\b)",
     re.IGNORECASE,
 )
 
@@ -122,6 +128,16 @@ def _extract_paragraphs_from_html(html: str) -> list[tuple[str, bool]]:
 
     for noise in soup(["script", "style", "head", "noscript"]):
         noise.decompose()
+
+    # Normaliza <sup>o</sup> / <sup>º</sup> / <sup>ª</sup> do HTML do Planalto sem espaço extra
+    for sup in list(soup.find_all("sup")):
+        if sup.attrs is None:
+            continue
+        txt = sup.get_text(strip=True)
+        if txt in {"o", "º", "°"}:
+            sup.replace_with("º")
+        elif txt in {"a", "ª"}:
+            sup.replace_with("ª")
 
     blocks: list[tuple[str, bool]] = []
     candidates = soup.find_all(["p", "div", "h1", "h2", "h3", "h4", "li"])
@@ -221,6 +237,8 @@ def parse_norma_blocks(
     current_paragrafo: DispositivoParseado | None = None
     current_inciso: DispositivoParseado | None = None
     current_alinea: DispositivoParseado | None = None
+    last_registered: DispositivoParseado | None = None
+    pending_rubrica: str = ""
 
     ordem = 0
 
@@ -240,8 +258,9 @@ def parse_norma_blocks(
         texto: str,
         pai: DispositivoParseado | None,
         is_struck: bool,
+        rubrica: str = "",
     ) -> DispositivoParseado:
-        nonlocal ordem
+        nonlocal ordem, last_registered
         ordem += 1
         urn_frag = _unique_urn(f"{spec.urn_lex}!{urn_suffix}")
         status, nota = _detect_status_and_note(texto, is_struck)
@@ -250,6 +269,8 @@ def parse_norma_blocks(
         ctx_parts = [f"{spec.nome} ({spec.codigo})"]
         if caminho:
             ctx_parts.append(" > ".join(caminho))
+        if rubrica:
+            ctx_parts.append(rubrica)
         if pai is not None:
             pai_resumo = pai.texto_integral[:220]
             ctx_parts.append(f"{pai.rotulo}: {pai_resumo}")
@@ -271,7 +292,22 @@ def parse_norma_blocks(
             hash_conteudo=_compute_hash(spec.urn_lex, urn_frag, status, texto),
         )
         dispositivos.append(disp)
+        last_registered = disp
         return disp
+
+    def _append_pena(target: DispositivoParseado, pena_line: str) -> None:
+        target.texto_integral = f"{target.texto_integral}\n{pena_line}"
+        target.texto_contextualizado = f"{target.texto_contextualizado} | {pena_line}"
+        _, pena_nota = _detect_status_and_note(pena_line, is_struck=False)
+        if pena_nota and pena_nota not in target.nota_legislativa:
+            target.nota_legislativa = (
+                f"{target.nota_legislativa} ; {pena_nota}".strip(" ;")
+                if target.nota_legislativa
+                else pena_nota
+            )
+        target.hash_conteudo = _compute_hash(
+            spec.urn_lex, target.urn_fragmento, target.status, target.texto_integral
+        )
 
     for line, is_struck in blocks:
         # 1. Agrupadores macro (LIVRO, TÍTULO, CAPÍTULO, SEÇÃO...)
@@ -284,6 +320,7 @@ def parse_norma_blocks(
                 del hierarchy_stack[k]
             hierarchy_stack[level] = line
             pending_header_level = level
+            pending_rubrica = ""
             continue
 
         # Se a linha anterior foi um cabeçalho curto ("CAPÍTULO I") e a próxima é o subtítulo em caixa alta
@@ -292,6 +329,7 @@ def parse_norma_blocks(
             and not RE_ARTIGO.match(line)
             and not RE_PARAGRAFO.match(line)
             and not RE_INCISO.match(line)
+            and not RE_PENA.match(line)
             and len(line) < 160
             and not line.endswith(".")
         ):
@@ -305,10 +343,19 @@ def parse_norma_blocks(
         # 2. Artigo
         m_art = RE_ARTIGO.match(line)
         if m_art:
-            raw_num = m_art.group(1)
-            body = _clean_whitespace(m_art.group(2))
+            base_num = m_art.group(1)
+            suffix_letter = (m_art.group(2) or "").upper()
+            raw_num = f"{base_num}-{suffix_letter}" if suffix_letter else base_num
+            body = _clean_whitespace(m_art.group(3))
             num_norm = raw_num.replace(".", "").lower()
-            rotulo = f"Art. {raw_num}{'º' if raw_num.isdigit() and int(raw_num) <= 9 else ''}"
+            is_ord = base_num.isdigit() and int(base_num) <= 9
+            rotulo = (
+                f"Art. {base_num}º-{suffix_letter}"
+                if (is_ord and suffix_letter)
+                else f"Art. {base_num}{'º' if is_ord else ''}{f'-{suffix_letter}' if suffix_letter else ''}"
+            )
+            rubrica_atual = pending_rubrica
+            pending_rubrica = ""
             current_artigo = _register(
                 tipo=TipoDispositivo.ARTIGO,
                 urn_suffix=f"art{num_norm}",
@@ -317,6 +364,7 @@ def parse_norma_blocks(
                 texto=body or line,
                 pai=None,
                 is_struck=is_struck,
+                rubrica=rubrica_atual,
             )
             current_paragrafo = None
             current_inciso = None
@@ -325,15 +373,31 @@ def parse_norma_blocks(
 
         # Dispositivos subordinados só existem dentro de um artigo
         if current_artigo is None:
+            if not is_struck and len(line) < 140 and not RE_PENA.match(line):
+                pending_rubrica = line
+            continue
+
+        # 2b. Linha de Pena (cominação penal em bloco separado após Artigo/Parágrafo/Inciso)
+        if RE_PENA.match(line):
+            pending_rubrica = ""
+            if not is_struck and last_registered is not None:
+                _append_pena(last_registered, line)
             continue
 
         # 3. Parágrafo
         m_par = RE_PARAGRAFO.match(line)
         if m_par:
+            pending_rubrica = ""
             is_unico = bool(m_par.group(1))
-            raw_pnum = "1u" if is_unico else m_par.group(2)
-            body = _clean_whitespace(m_par.group(3))
-            rotulo = "Parágrafo único" if is_unico else f"§ {raw_pnum}º"
+            base_pnum = m_par.group(2) or ""
+            p_letter = (m_par.group(3) or "").upper()
+            raw_pnum = "1u" if is_unico else (f"{base_pnum}-{p_letter}" if p_letter else base_pnum)
+            body = _clean_whitespace(m_par.group(4))
+            rotulo = (
+                "Parágrafo único"
+                if is_unico
+                else (f"§ {base_pnum}º-{p_letter}" if p_letter else f"§ {base_pnum}º")
+            )
             p_suffix = "par1u" if is_unico else f"par{raw_pnum.lower()}"
             art_suffix = current_artigo.urn_fragmento.split("!")[-1]
             current_paragrafo = _register(
@@ -352,6 +416,7 @@ def parse_norma_blocks(
         # 4. Inciso
         m_inc = RE_INCISO.match(line)
         if m_inc:
+            pending_rubrica = ""
             raw_roman = m_inc.group(1)
             body = _clean_whitespace(m_inc.group(2))
             pai = current_paragrafo or current_artigo
@@ -372,6 +437,7 @@ def parse_norma_blocks(
         # 5. Alínea
         m_ali = RE_ALINEA.match(line)
         if m_ali and (current_inciso is not None or current_paragrafo is not None):
+            pending_rubrica = ""
             raw_letra = m_ali.group(1).lower()
             body = _clean_whitespace(m_ali.group(2))
             pai = current_inciso or current_paragrafo or current_artigo
@@ -390,6 +456,7 @@ def parse_norma_blocks(
         # 6. Item (dentro de alínea)
         m_item = RE_ITEM.match(line)
         if m_item and current_alinea is not None:
+            pending_rubrica = ""
             raw_inum = m_item.group(1)
             body = _clean_whitespace(m_item.group(2))
             pai_suffix = current_alinea.urn_fragmento.split("!")[-1]
@@ -403,6 +470,10 @@ def parse_norma_blocks(
                 is_struck=is_struck,
             )
             continue
+
+        # 7. Rubrica marginal / nomen juris antes do próximo artigo (ex.: "Estupro de vulnerável")
+        if not is_struck and 3 <= len(line) <= 140 and not line.endswith(";"):
+            pending_rubrica = line
 
     norma_hash = hashlib.sha256(
         "|".join(d.hash_conteudo for d in dispositivos).encode("utf-8")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -63,7 +64,7 @@ class LegalGraphRAGAgent:
         toolkit: LegalAgentToolkit,
         api_key: str | None = None,
         model: str = "gemini-3.5-flash-lite",
-        max_tool_rounds: int = 6,
+        max_tool_rounds: int = 8,
     ) -> None:
         self.toolkit = toolkit
         self.model = model
@@ -81,6 +82,7 @@ class LegalGraphRAGAgent:
 
         contents: list[Any] = [user_prompt]
         tool_calls_log: list[str] = []
+        called_signatures: set[tuple[str, str]] = set()
 
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
@@ -99,7 +101,7 @@ class LegalGraphRAGAgent:
 
             function_calls = response.function_calls or []
             if not function_calls:
-                final_text = response.text or ""
+                final_text = (response.text or "").strip()
                 break
 
             # Anexa a resposta do modelo (com function_call parts) ao histórico
@@ -110,24 +112,50 @@ class LegalGraphRAGAgent:
             for fc in function_calls:
                 fn_name = fc.name
                 fn_args = dict(fc.args or {})
+                sig = (fn_name, json.dumps(fn_args, sort_keys=True, ensure_ascii=False))
                 tool_calls_log.append(f"{fn_name}({fn_args})")
-                func = callable_map.get(fn_name)
-                if func is None:
-                    result: dict[str, Any] = {"erro": f"Ferramenta desconhecida: {fn_name}"}
+                if sig in called_signatures:
+                    result: dict[str, Any] = {
+                        "aviso": (
+                            "Esta consulta exata já foi executada nesta sessão. "
+                            "Não repita a mesma ferramenta; elabore agora a síntese final com os dados já obtidos."
+                        )
+                    }
                 else:
-                    try:
-                        result = func(**fn_args)
-                    except Exception as exc:  # noqa: BLE001
-                        result = {"erro": str(exc)}
+                    called_signatures.add(sig)
+                    func = callable_map.get(fn_name)
+                    if func is None:
+                        result = {"erro": f"Ferramenta desconhecida: {fn_name}"}
+                    else:
+                        try:
+                            result = func(**fn_args)
+                        except Exception as exc:  # noqa: BLE001
+                            result = {"erro": str(exc)}
                 fn_response_parts.append(
                     types.Part.from_function_response(name=fn_name, response=result)
                 )
 
             contents.append(types.Content(role="user", parts=fn_response_parts))
         else:
-            final_text = (
-                "Limite de chamadas de ferramentas atingido antes da síntese final. "
-                "Tente refinar a consulta ou especificar a norma desejada."
+            # Rodada final forçada SEM ferramentas para garantir síntese estruturada
+            # com tudo que já foi recuperado (evita erro seco de limite de ferramentas).
+            contents.append(
+                "Limite de ferramentas atingido. Agora redija imediatamente a resposta final "
+                "estruturada usando exclusivamente os dispositivos e fontes já retornados acima, "
+                "indicando com transparência se algum trecho específico não constar na base."
+            )
+            synth_config = types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0.1,
+            )
+            synth_resp = self._client.models.generate_content(
+                model=self.model,
+                contents=contents,
+                config=synth_config,
+            )
+            final_text = (synth_resp.text or "").strip() or (
+                "Não foi possível gerar a síntese final com os dispositivos recuperados. "
+                "Tente especificar o código da norma e o número exato do artigo."
             )
 
         cited, unverified, alerts = verify_grounding(final_text, self.toolkit)

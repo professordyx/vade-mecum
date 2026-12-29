@@ -390,7 +390,21 @@ class LegalAgentToolkit:
             rotulo=doc.get("rotulo", ""),
             texto=doc.get("texto_integral", ""),
         )
-        return {"encontrado": True, "edicao": resolved, "dispositivo": doc}
+        ctx = self.store.expand_context(urn_fragmento, resolved, depth=1)
+        filhos = ctx.get("filhos", [])
+        for f in filhos:
+            if f.get("urn"):
+                self._track_device(
+                    f["urn"],
+                    f.get("status", "VIGENTE"),
+                    resolved,
+                    norma_urn=doc.get("norma_urn", ""),
+                    norma_codigo=doc.get("norma_codigo", ""),
+                    norma_nome=doc.get("norma_nome", ""),
+                    rotulo=f.get("rotulo", ""),
+                    texto=f.get("texto", ""),
+                )
+        return {"encontrado": True, "edicao": resolved, "dispositivo": doc, "filhos": filhos}
 
     def navegar_grafo_remissoes(
         self, urn_fragmento: str, edicao: str = "live", profundidade: int = 1
@@ -417,6 +431,18 @@ class LegalAgentToolkit:
                     "PAI_DE",
                     target_group="center",
                     target_snippet=p.get("texto", ""),
+                )
+        for f in ctx.get("filhos", []):
+            if f.get("urn"):
+                self.retrieved_urns.add(f["urn"])
+                self._track_relation(
+                    urn_fragmento,
+                    orig_label,
+                    f["urn"],
+                    f.get("rotulo") or f["urn"],
+                    "PAI_DE",
+                    target_group="remissao",
+                    target_snippet=f.get("texto", ""),
                 )
         for r in ctx.get("remissoes", []):
             dest_urn = r.get("destino_urn")

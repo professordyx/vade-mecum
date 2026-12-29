@@ -91,3 +91,41 @@ def test_parse_nested_strikethrough_tags_without_nonetype_error():
     assert len(parsed.dispositivos) == 1
     assert "Todos são iguais perante a lei" in parsed.dispositivos[0].texto_integral
     assert "Texto antigo revogado" not in parsed.dispositivos[0].texto_integral
+
+
+def test_parse_codigo_penal_penas_and_paragrafo_suffix():
+    cp = buscar_norma_por_codigo("CP")
+    assert cp is not None
+
+    html = """
+    <html><body>
+      <p>Sedução</p>
+      <p>Art. 217 - (Revogado pela Lei nº 11.106, de 2005)</p>
+      <p>Estupro de vulnerável</p>
+      <p>Art. 217-A. Ter conjunção carnal ou praticar outro ato libidinoso com menor de 14 (catorze) anos:</p>
+      <p>Pena – reclusão, de 10 (dez) a 18 (dezoito) anos, e multa. (Redação dada pela Lei nº 15.280, de 2025)</p>
+      <p>§ 1<sup>o</sup> Incorre na mesma pena quem pratica as ações descritas no caput...</p>
+      <p>§ 3<sup>o</sup> Se da conduta resulta lesão corporal de natureza grave:</p>
+      <p>Pena – reclusão, de 12 (doze) a 24 (vinte e quatro) anos, e multa.</p>
+      <p>§ 4º-A. É absoluta a presunção de vulnerabilidade da vítima.</p>
+    </body></html>
+    """
+    parsed = parse_norma_html(cp, html)
+    by_urn = {d.urn_fragmento: d for d in parsed.dispositivos}
+
+    art217 = by_urn[f"{cp.urn_lex}!art217"]
+    assert art217.status == StatusVigencia.REVOGADO
+
+    art217a = by_urn[f"{cp.urn_lex}!art217-a"]
+    assert "Pena – reclusão, de 10 (dez) a 18 (dezoito) anos, e multa." in art217a.texto_integral
+    assert "Estupro de vulnerável" in art217a.texto_contextualizado
+
+    par1 = by_urn[f"{cp.urn_lex}!art217-a_par1"]
+    assert par1.texto_integral.startswith("Incorre na mesma pena")
+
+    par3 = by_urn[f"{cp.urn_lex}!art217-a_par3"]
+    assert "Pena – reclusão, de 12 (doze) a 24 (vinte e quatro) anos, e multa." in par3.texto_integral
+
+    par4a = by_urn[f"{cp.urn_lex}!art217-a_par4-a"]
+    assert par4a.rotulo == "§ 4º-A"
+    assert "presunção de vulnerabilidade" in par4a.texto_integral

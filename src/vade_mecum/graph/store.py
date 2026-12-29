@@ -529,6 +529,17 @@ class Neo4jGraphStore(GraphStore):
         RETURN pai.urn_fragmento AS urn, vp.rotulo AS rotulo, vp.texto_integral AS texto
         LIMIT 3
         """
+        # 1b. Contexto descendente (parágrafos / incisos filhos diretos do artigo)
+        cypher_filhos = """
+        MATCH (d:Dispositivo {urn_fragmento: $urn})-[:PAI_DE]->(filho:Dispositivo)
+        MATCH (:EdicaoVadeMecum {id_edicao: $edicao_id})-[:CONSTA_NA_EDICAO]->(vf:VersaoDispositivo {urn_fragmento: filho.urn_fragmento})
+        RETURN filho.urn_fragmento AS urn,
+               vf.rotulo AS rotulo,
+               vf.texto_integral AS texto,
+               vf.status AS status
+        ORDER BY filho.ordem_sequencial ASC
+        LIMIT 16
+        """
         # 2. Remissões de saída (1..depth hops)
         max_h = max(1, min(depth, 2))
         cypher_rem = f"""
@@ -557,9 +568,10 @@ class Neo4jGraphStore(GraphStore):
         """
         with self._driver.session(database=self._database) as session:
             pais = [dict(r) for r in session.run(cypher_pai, urn=urn_fragmento, edicao_id=edicao_id)]
+            filhos = [dict(r) for r in session.run(cypher_filhos, urn=urn_fragmento, edicao_id=edicao_id)]
             remissoes = [dict(r) for r in session.run(cypher_rem, urn=urn_fragmento, edicao_id=edicao_id)]
             sumulas = [dict(r) for r in session.run(cypher_sum, urn=urn_fragmento)]
-        return {"pais": pais, "remissoes": remissoes, "sumulas": sumulas}
+        return {"pais": pais, "filhos": filhos, "remissoes": remissoes, "sumulas": sumulas}
 
     def compare_editions(
         self, urn_fragmento: str, edicao_a: str, edicao_b: str
@@ -800,6 +812,24 @@ class InMemoryGraphStore(GraphStore):
                 )
             curr = self.dispositivos.get(pai_urn)
 
+        # 1b. Filhos diretos (parágrafos / incisos subordinados)
+        filhos_raw = [
+            d for d in self.dispositivos.values() if d.get("pai_urn") == urn_fragmento
+        ]
+        filhos_raw.sort(key=lambda d: int(d.get("ordem_sequencial") or 0))
+        filhos: list[dict[str, Any]] = []
+        for fd in filhos_raw[:16]:
+            vf = self.get_dispositivo(fd["urn_fragmento"], edicao_id)
+            if vf:
+                filhos.append(
+                    {
+                        "urn": fd["urn_fragmento"],
+                        "rotulo": vf["rotulo"],
+                        "texto": vf["texto_integral"],
+                        "status": vf["status"],
+                    }
+                )
+
         # 2. Remissões (BFS até depth)
         remissoes_out: list[dict[str, Any]] = []
         visited = {urn_fragmento}
@@ -846,7 +876,7 @@ class InMemoryGraphStore(GraphStore):
                     }
                 )
 
-        return {"pais": pais, "remissoes": remissoes_out, "sumulas": sumulas_out}
+        return {"pais": pais, "filhos": filhos, "remissoes": remissoes_out, "sumulas": sumulas_out}
 
     def compare_editions(
         self, urn_fragmento: str, edicao_a: str, edicao_b: str
